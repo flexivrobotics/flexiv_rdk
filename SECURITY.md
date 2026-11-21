@@ -59,28 +59,48 @@ one published here.
 
 RDK controls physical machinery. Please read this section before connecting RDK to a robot.
 
-### The RDK-robot link is not authenticated or encrypted
+### Use secure connection
 
-RDK communicates with the robot over DDS (RTPS over UDP). In the current release this link is
-**neither authenticated nor encrypted**:
+RDK communicates with the robot over DDS (RTPS over UDP). Robots running software v3.12 or later
+offer **secure connection**, which enables DDS Security on this link:
 
-* Any host that can reach the robot's network can discover the robot, read its states and, in
-  principle, send it commands.
-* All traffic, including robot states, commands and credentials, can be read and modified by
-  anyone on the network path.
+* The robot only accepts RDK programs that present client credentials it has issued, and each
+  program only accepts the robot that issued its credentials, so no other host can impersonate
+  the robot.
+* All traffic, including robot states, commands and the Safety password, is authenticated and
+  encrypted.
+* The robot only lets clients publish the client side of the RDK topics, so a client cannot pose
+  as the robot towards other clients.
 
-DDS Security (authentication, access control and encryption of the RDK-robot link) is planned for
-a future release.
+To set up:
+
+1. Enable secure connection on the robot in Flexiv Elements (Settings > Remote mode), and reboot.
+   The robot creates its own certificate authority the first time.
+2. Export client credentials from the same page, one set per computer, and copy the exported
+   folder to the computer running RDK.
+3. Pass the folder as the `credentials_dir` argument of `rdk::Robot`.
+
+The credentials folder holds a private key: anyone with a copy can connect to the robot, so keep
+it readable by its owner only and never commit it to version control. Resetting the robot's
+credentials invalidates every exported copy. The robot's clock must be set, since certificates are
+checked against it.
+
+Without secure connection, which is off by default, the link is **neither authenticated nor
+encrypted**: any host that can reach the robot's network can discover the robot, read its states,
+send it commands and impersonate it, and all traffic can be read and modified on the network path.
 
 ### `network_interface_whitelist` is not access control
 
 The `network_interface_whitelist` argument of `rdk::Robot` only selects which **local** network
-interface(s) of the computer running RDK are used to find and talk to the robot. It does not
-restrict which remote hosts can talk to the robot or to RDK, and it provides no security.
+interface(s) of the computer running RDK are used to find and talk to the robot. RDK then only
+talks to robot addresses on the subnets of those interfaces. It does not restrict which remote
+hosts on those subnets can talk to the robot or to RDK, and it provides no security: use secure
+connection for that.
 
 ### Isolate the robot network
 
-Until DDS Security is available, the network must provide the protection:
+Secure connection protects the link, but the robot network should still be isolated, and without
+secure connection the network must provide all of the protection:
 
 * Connect the robot to a dedicated network: a dedicated NIC on the RDK computer, or a dedicated
   VLAN, with the robot and the RDK computer as its only hosts where possible.
@@ -94,11 +114,12 @@ Until DDS Security is available, the network must provide the protection:
 
 The password passed to `rdk::Safety(robot, password)` is the robot's **Elements admin password**,
 and it is verified by the robot. It is only needed to change the safety settings:
-`rdk::Safety(robot)` reads them without any password. Until DDS Security is available the password
-travels over the network **in plaintext**, so:
+`rdk::Safety(robot)` reads them without any password. With secure connection the password is
+encrypted. Without it, the password travels over the network **in plaintext**, so:
 
 * use `rdk::Safety(robot)` when only reading the safety settings, so that no password is sent;
-* only use `rdk::Safety(robot, password)` on an isolated robot network as described above;
+* only use `rdk::Safety(robot, password)` with secure connection, or on an isolated robot network
+  as described above;
 * do not reuse the Elements admin password for anything else;
 * change it if it may have been exposed.
 

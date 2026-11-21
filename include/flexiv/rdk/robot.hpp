@@ -38,21 +38,42 @@ public:
      * uses to try to establish connection with the specified robot. The whitelisted network
      * interface is defined by its associated IPv4 address. For example, {"10.42.0.1",
      * "192.168.2.102"}. If left empty, all available network interfaces will be tried when
-     * searching for the specified robot.
+     * searching for the specified robot. See Network Interfaces below.
      * @param[in] verbose Enable/disable info and warning prints.
      * @param[in] lite Whether to create a lite instance. See details below. A normal instance must
      * have already connected to the robot for lite instances to function properly.
-     * @throw std::invalid_argument if the format of [robot_sn] is invalid.
+     * @param[in] credentials_dir Folder holding the client credentials exported from the robot,
+     * required when Secure RDK connection is enabled on the robot. Leave empty to connect to a robot
+     * that does not have it enabled. See Secure Connection below.
+     * @throw std::invalid_argument if the format of [robot_sn] is invalid, or a credential file is
+     * missing from [credentials_dir], or the credentials belong to another robot.
      * @throw std::runtime_error if the initialization sequence failed.
      * @throw std::logic_error if the connected robot lacks a valid RDK license, or is incompatible
      * with this RDK library version, or is an unsupported robot model.
      * @warning This constructor blocks until the initialization sequence is successfully finished
      * and connection with the robot is established.
      * @warning [network_interface_whitelist] is NOT an access control: it does not restrict which
-     * hosts can talk to this program. The connection to the robot is currently neither
-     * authenticated nor encrypted, so any host on the same network can read the robot states and
-     * commands, and impersonate the robot. Keep the robot and the computer running this program on
-     * an isolated network that no untrusted host can reach.
+     * hosts can talk to this program. Unless secure connection is used, the connection to the robot
+     * is neither authenticated nor encrypted, so any host on the same subnet can read the robot
+     * states and commands, and impersonate the robot. Without secure connection, keep the robot and
+     * the computer running this program on an isolated network that no untrusted host can reach.
+     * @par Network Interfaces
+     * This program only exchanges data with robot addresses that are in the subnet of one of the
+     * computer's network interfaces, or of one of the whitelisted interfaces if
+     * [network_interface_whitelist] is given. The robot must therefore be on a directly connected
+     * subnet: a robot that can only be reached through a router is not found. A robot announces the
+     * IP addresses of all its network ports. If another interface of this computer, e.g. WiFi, is in
+     * the same subnet as one of the robot's other ports, whitelist the interface wired to the robot
+     * so that no data is sent through the other one.
+     * @par Secure Connection
+     * When Secure RDK connection is enabled on the robot, the robot only accepts programs that
+     * present client credentials it has issued, and every message, including the robot states,
+     * commands and Safety password, is authenticated and encrypted. In turn, this program only
+     * accepts the robot that issued its credentials, so no other host can impersonate the robot. To
+     * set up, export the client credentials from the robot (Elements > Settings > Remote mode),
+     * copy the exported folder to this computer, and pass its path as [credentials_dir]. Keep the
+     * folder private, as it holds a private key: anyone with a copy can connect to the robot.
+     * Resetting the robot's credentials invalidates every exported copy.
      * @par Lite Instance
      * Creating multiple instances of rdk::Robot that connect to the same robot is allowed. However,
      * every additional instance brings extra overhead that can restrict the total number of
@@ -71,7 +92,7 @@ public:
      */
     Robot(const std::string& robot_sn,
         const std::vector<std::string>& network_interface_whitelist = {}, bool verbose = true,
-        bool lite = false);
+        bool lite = false, const std::string& credentials_dir = "");
     virtual ~Robot();
 
     //========================================= ACCESSORS ==========================================

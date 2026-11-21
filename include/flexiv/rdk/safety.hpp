@@ -139,8 +139,9 @@ public:
      * incorrect password locks them out again, twice as long each time, up to 15 minutes. The
      * correct password, or 1 hour without an incorrect one, starts the count over. The lockout
      * applies to all RDK clients together, and each lockout is recorded in the robot's log.
-     * @warning The connection to the robot is not encrypted yet, so the password can be read by
-     * any host on the same network. Keep the robot on an isolated network.
+     * @warning Unless the robot was connected with secure connection (see Robot::Robot), the
+     * connection is not encrypted, so the password can be read by any host on the same network.
+     * Use secure connection, or keep the robot on an isolated network.
      */
     Safety(const Robot& robot, const std::string& password);
     virtual ~Safety();
