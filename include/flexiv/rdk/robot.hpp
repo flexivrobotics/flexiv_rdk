@@ -875,11 +875,13 @@ public:
      * Setting motion stiffness of a motion-controlled Cartesian axis to 0 will make this axis
      * free-floating. Consists of \f$ \mathbb{R}^{3 \times 1} \f$ linear stiffness and \f$
      * \mathbb{R}^{3 \times 1} \f$ angular stiffness: \f$ [k_x, k_y, k_z, k_{Rx}, k_{Ry}, k_{Rz}]^T
-     * \f$. Valid range: [0, RobotInfo::K_x_nom]. Unit: \f$ [N/m]:[Nm/rad] \f$.
+     * \f$, along the axes of the force control frame, see SetForceControlFrame().
+     * Valid range: [0, RobotInfo::K_x_nom]. Unit: \f$ [N/m]:[Nm/rad] \f$.
      * @param[in] Z_x Cartesian motion damping ratio: \f$ Z_x \in \mathbb{R}^{6 \times 1} \f$.
      * Consists of \f$ \mathbb{R}^{3 \times 1} \f$ linear damping ratio and \f$ \mathbb{R}^{3 \times
      * 1} \f$ angular damping ratio: \f$ [\zeta_x, \zeta_y, \zeta_z, \zeta_{Rx}, \zeta_{Ry},
-     * \zeta_{Rz}]^T \f$. Valid range: [0.3, 0.8]. The nominal (safe) value is provided as default.
+     * \zeta_{Rz}]^T \f$, along the axes of the force control frame. Valid range: [0.3, 0.8]. The
+     * nominal (safe) value is provided as default.
      * @throw std::invalid_argument if [group] is not an existing single-arm joint group in the
      * connected robot, or if [K_x] or [Z_x] contains any value outside the valid range.
      * @throw std::logic_error if the robot is not in the correct control mode.
@@ -1003,17 +1005,29 @@ public:
      * SetPassiveForceControl().
      * @warning Force control is disabled for all Cartesian axes and [max_linear_vel] is reset to
      * its default value [1.0, 1.0, 1.0] every time the robot enters an applicable control mode.
+     * @warning Moment control, i.e. force control of any of the rotational axes Rx, Ry and Rz,
+     * comes with conditions that the robot only checks once it applies the setting. If any of them
+     * is not met, the robot faults: force control is enabled for at most one of the linear axes X,
+     * Y and Z, no maximum contact moment is set (see SetMaxContactWrench()), and the robot has a
+     * 6-axis F/T sensor at the flange, unless it is an Enlight robot.
      */
     void SetForceControlAxis(JointGroup group, const std::array<bool, kCartDoF>& enabled_axes,
         const std::array<double, kCartDoF / 2>& max_linear_vel = {1.0, 1.0, 1.0});
 
     /**
      * @brief [Blocking] Set reference frame for force control while in the Cartesian motion-force
-     * control modes. The force control frame is defined by specifying its orientation with regard
-     * to the root coordinate.
+     * control modes. Same as the force control frame [forceCoord] of the Cartesian motion-force
+     * primitives in Flexiv Elements, e.g. MoveTraj, the force control frame is given by its
+     * orientation relative to a reference coordinate, which also sets how the frame moves.
      * @param[in] group The joint group to set force control frame for. Only existing single-arm
      * joint groups like ARM_1 and ARM_2 are accepted.
-     * @param[in] root_coord Reference coordinate of [T_in_root].
+     * @param[in] root_coord Reference coordinate of [T_in_root], which sets how the force control
+     * frame moves:
+     * - CoordType::WORLD: the world frame. The force control frame stays fixed in the world frame.
+     * - CoordType::TCP_START: the TCP frame at the moment this function is called, as last
+     *   received in states(). The force control frame then stays fixed in the world frame.
+     * - CoordType::TCP_ONLINE: the TCP frame. The force control frame stays fixed in the TCP frame,
+     *   i.e. rotates with the TCP.
      * @param[in] T_in_root Transformation from [root_coord] to the user-defined force control
      * frame: \f$ ^{root}T_{force} \in \mathbb{R}^{7 \times 1} \f$. Consists of \f$ \mathbb{R}^{3
      * \times 1} \f$ position and \f$ \mathbb{R}^{4 \times 1} \f$ quaternion: \f$ [x, y, z, q_w,
@@ -1025,25 +1039,24 @@ public:
      * out-of-float-range value, or a (close to) zero quaternion. The quaternion is normalized
      * before being sent.
      * @throw std::logic_error if the robot is not in the correct control mode.
-     * @throw std::runtime_error if failed to deliver the request to the connected robot.
+     * @throw std::runtime_error if the robot rejected the request because force control is enabled
+     * for any Cartesian axis of [group], if [root_coord] is CoordType::TCP_START and no TCP pose of
+     * [group] has been received yet, or if failed to deliver the request to the connected robot.
      * @note Applicable control modes: RT_CARTESIAN_MOTION_FORCE, NRT_CARTESIAN_MOTION_FORCE,
      * NRT_SUPER_PRIMITIVE.
      * @note This function blocks until the request is successfully delivered.
-     * @note If not set, the force control frame has the orientation of the TCP frame and moves with
-     * the TCP.
-     * @warning The force control frame is reset to the orientation of the TCP frame every time the
-     * robot enters an applicable control mode.
-     * @warning With [root_coord] being TCP, the force control frame moves with the TCP. With
-     * [root_coord] being WORLD, the requested orientation is converted to one relative to the TCP
-     * once, when the robot handles the request, so the force control frame rotates with the TCP
-     * afterwards as well. It coincides with the requested world orientation only while the TCP
-     * orientation stays as it was at that moment. Therefore call this function after entering the
-     * control mode with the TCP in its working orientation, and call it again if the TCP
-     * orientation changes significantly.
+     * @note This function can only be called while force control is disabled for all Cartesian
+     * axes of [group], e.g. after entering the control mode and before calling
+     * SetForceControlAxis(), so that the force-controlled axes never turn while in use.
+     * @note If not set, the force control frame is the TCP frame, i.e. CoordType::TCP_ONLINE with
+     * an identity transformation.
+     * @warning The force control frame is reset to the TCP frame every time the robot enters an
+     * applicable control mode.
      * @par Force control frame
      * In Cartesian motion-force control modes, the target pose and twist are expressed in the
-     * world frame, whereas the stiffness, damping ratio, maximum contact wrench, force-controlled
-     * axes and their maximum linear velocity apply along the axes of the force control frame.
+     * world frame, whereas the target wrench, stiffness, damping ratio, maximum contact wrench,
+     * force-controlled axes and their maximum linear velocity apply along the axes of the force
+     * control frame.
      * Motion and force control are selected in the same frame, so the force-controlled and
      * motion-controlled axes are always complementary along the axes of the force control frame,
      * and the component of the motion command along the force-controlled axes is always removed.

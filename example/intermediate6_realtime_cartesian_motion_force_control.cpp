@@ -85,7 +85,7 @@ void PeriodicTask(rdk::Robot& robot,
         double Fz = 0.0;
         if (force_ctrl_frame == rdk::CoordType::WORLD) {
             Fz = kPressingForce;
-        } else if (force_ctrl_frame == rdk::CoordType::TCP) {
+        } else if (force_ctrl_frame == rdk::CoordType::TCP_ONLINE) {
             Fz = -kPressingForce;
         }
         std::array<double, rdk::kCartDoF> target_wrench = {0.0, 0.0, Fz, 0.0, 0.0, 0.0};
@@ -141,7 +141,7 @@ int main(int argc, char* argv[])
     auto force_ctrl_frame = rdk::CoordType::WORLD;
     if (rdk::utility::ProgramArgsExist(argc, argv, "--TCP")) {
         std::cout << "Reference frame used for force control: robot TCP frame" << std::endl;
-        force_ctrl_frame = rdk::CoordType::TCP;
+        force_ctrl_frame = rdk::CoordType::TCP_ONLINE;
     } else {
         std::cout << "Reference frame used for force control: robot world frame" << std::endl;
     }

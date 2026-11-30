@@ -127,12 +127,21 @@ enum class OperationalStatus
 RDK_API const std::map<OperationalStatus, std::string>& OperationalStatusNames();
 
 /**
- * @brief Type of commonly-used reference coordinates.
+ * @brief Reference coordinate of the force control frame, see Robot::SetForceControlFrame(). The
+ * options are those of the force control frame [forceCoord] of the Cartesian motion-force
+ * primitives in Flexiv Elements, e.g. MoveTraj.
  */
 enum class CoordType
 {
-    WORLD, ///< World frame (fixed).
-    TCP,   ///< TCP frame (move with the robot's end effector).
+    /** World frame, "WORLD::WORLD_ORIGIN" in Flexiv Elements. The force control frame stays fixed
+     * in the world frame. */
+    WORLD,
+    /** TCP frame at the moment the force control frame is set, "TCP::START" in Flexiv Elements.
+     * The force control frame then stays fixed in the world frame. */
+    TCP_START,
+    /** TCP frame, "TCP::ONLINE" in Flexiv Elements. The force control frame stays fixed in the TCP
+     * frame, i.e. rotates with the TCP. */
+    TCP_ONLINE,
 };
 
 /**
@@ -1013,14 +1022,16 @@ struct RtCartesianCmd
      * quaternion: \f$ [x, y, z, q_w, q_x, q_y, q_z]^T \f$. Unit: \f$ [m]:[] \f$ */
     std::array<double, kPoseSize> pose_d = {};
 
-    /** Target TCP wrench in the force control reference frame (configured by
-     * SetForceControlFrame()): \f$ ^{O}F_d \in \mathbb{R}^{6 \times 1} \f$. The robot will track
-     * the target wrench using an explicit force controller. Consists of \f$ \mathbb{R}^{3 \times 1}
-     * \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment: \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T
-     * \f$. Unit: \f$ [N]:[Nm] \f$
+    /** Target TCP wrench along the axes of the force control frame (configured by
+     * Robot::SetForceControlFrame()): \f$ ^{ctrl}F_d \in \mathbb{R}^{6 \times 1} \f$. The robot
+     * tracks it along the force-controlled axes (configured by Robot::SetForceControlAxis()) using
+     * an explicit force controller, and ignores it along the motion-controlled axes. Consists of
+     * \f$ \mathbb{R}^{3 \times 1} \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment:
+     * \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T \f$. Unit: \f$ [N]:[Nm] \f$
      * @warning Same as Flexiv Elements, the target wrench is expressed as wrench sensed at TCP
      * instead of wrench exerted by TCP. E.g. commanding f_z = +5 N will make the end-effector move
-     * towards -Z direction, so that upon contact, the sensed force will be +5 N. */
+     * towards -Z direction of the force control frame, so that upon contact, the sensed force will
+     * be +5 N. */
     std::array<double, kCartDoF> wrench_d = {};
 
     /** Target TCP twist in world frame: \f$ ^{O}\dot{x}_d \in \mathbb{R}^{6 \times 1} \f$.
@@ -1068,14 +1079,16 @@ struct NrtCartesianCmd
      * quaternion: \f$ [x, y, z, q_w, q_x, q_y, q_z]^T \f$. Unit: \f$ [m]:[] \f$ */
     std::array<double, kPoseSize> pose_d = {};
 
-    /** Target TCP wrench in the force control reference frame (configured by
-     * SetForceControlFrame()): \f$ ^{O}F_d \in \mathbb{R}^{6 \times 1} \f$. The robot will track
-     * the target wrench using an explicit force controller. Consists of \f$ \mathbb{R}^{3 \times 1}
-     * \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment: \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T
-     * \f$. Unit: \f$ [N]:[Nm] \f$
+    /** Target TCP wrench along the axes of the force control frame (configured by
+     * Robot::SetForceControlFrame()): \f$ ^{ctrl}F_d \in \mathbb{R}^{6 \times 1} \f$. The robot
+     * tracks it along the force-controlled axes (configured by Robot::SetForceControlAxis()) using
+     * an explicit force controller, and ignores it along the motion-controlled axes. Consists of
+     * \f$ \mathbb{R}^{3 \times 1} \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment:
+     * \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T \f$. Unit: \f$ [N]:[Nm] \f$
      * @warning Same as Flexiv Elements, the target wrench is expressed as wrench sensed at TCP
      * instead of wrench exerted by TCP. E.g. commanding f_z = +5 N will make the end-effector move
-     * towards -Z direction, so that upon contact, the sensed force will be +5 N. */
+     * towards -Z direction of the force control frame, so that upon contact, the sensed force will
+     * be +5 N. */
     std::array<double, kCartDoF> wrench_d = {};
 
     /** Target TCP twist in world frame: \f$ ^{O}\dot{x}_d \in \mathbb{R}^{6 \times 1} \f$.

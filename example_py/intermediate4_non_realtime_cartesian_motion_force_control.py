@@ -86,7 +86,7 @@ def main():
     force_ctrl_frame = flexivrdk.CoordType.WORLD
     if args.TCP:
         logger.info("Reference frame used for force control: robot TCP frame")
-        force_ctrl_frame = flexivrdk.CoordType.TCP
+        force_ctrl_frame = flexivrdk.CoordType.TCP_ONLINE
     else:
         logger.info("Reference frame used for force control: robot world frame")
 
@@ -273,7 +273,7 @@ def main():
             Fz = 0.0
             if force_ctrl_frame == flexivrdk.CoordType.WORLD:
                 Fz = PRESSING_FORCE
-            elif force_ctrl_frame == flexivrdk.CoordType.TCP:
+            elif force_ctrl_frame == flexivrdk.CoordType.TCP_ONLINE:
                 Fz = -PRESSING_FORCE
             target_wrench = [0.0, 0.0, Fz, 0.0, 0.0, 0.0]
 
