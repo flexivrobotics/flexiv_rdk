@@ -219,15 +219,16 @@ def main():
         for group in single_arm_groups:
             robot.SetForceControlFrame(group, force_ctrl_frame)
 
+        # Uncomment the following line to enable passive force control, otherwise active force
+        # control is used by default. Must be set before any axis is force controlled. See function
+        # doc for more details
+        # for group in single_arm_groups:
+        #     robot.SetPassiveForceControl(group, True)
+
         # Set which Cartesian axis(s) to activate for force control. See function doc for more
         # details. Here we only active Z axis
         for group in single_arm_groups:
             robot.SetForceControlAxis(group, [False, False, True, False, False, False])
-
-        # Uncomment the following line to enable passive force control, otherwise active force
-        # control is used by default. See function doc for more details
-        # for group in single_arm_groups:
-        #     robot.SetPassiveForceControl(group, True)
 
         # NOTE: motion control always uses robot world frame, while force control can use
         # either world or TCP frame as reference frame

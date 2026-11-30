@@ -711,8 +711,8 @@ public:
      * @note This function blocks until the request is successfully delivered.
      * @warning Changing damping ratio [Z_q] to a non-nominal value may lead to performance and
      * stability issues, please use with caution.
-     * @warning [K_q] and [Z_q] are reset to their nominal values upon re-entering the applicable
-     * control modes.
+     * @warning [K_q] and [Z_q] are reset to their nominal values every time the robot enters an
+     * applicable control mode.
      */
     void SetJointImpedance(
         JointGroup group, const std::vector<double>& K_q, const std::vector<double>& Z_q = {});
@@ -732,8 +732,8 @@ public:
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
      * @note Applicable control modes: RT_JOINT_IMPEDANCE, NRT_JOINT_IMPEDANCE.
      * @note This function blocks until the request is successfully delivered.
-     * @warning Unlike the impedance properties, the maximum contact torques set in a control mode
-     * are kept when the robot enters that mode again, until changed or the robot reboots.
+     * @warning The maximum contact torques are reset to RobotInfo::tau_max every time the robot
+     * enters an applicable control mode.
      */
     void SetMaxContactTorque(JointGroup group, const std::vector<double>& max_torques);
 
@@ -751,8 +751,8 @@ public:
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
      * @note Applicable control modes: RT_JOINT_IMPEDANCE, NRT_JOINT_IMPEDANCE.
      * @note This function blocks until the request is successfully delivered.
-     * @warning Unlike the impedance properties, the inertia shaping scales set in a control mode
-     * are kept when the robot enters that mode again, until changed or the robot reboots.
+     * @warning The inertia shaping scales are reset to 1.0, i.e. no shaping, every time the robot
+     * enters an applicable control mode.
      * @par Joint inertia shaping
      * In joint impedance control modes, it is possible to shape down the natural inertia of the
      * joints to make them behave as if they are lighter. The parameter [inertia_scales] sets the
@@ -887,8 +887,8 @@ public:
      * @note This function blocks until the request is successfully delivered.
      * @warning Changing damping ratio [Z_x] to a non-nominal value may lead to performance and
      * stability issues, please use with caution.
-     * @warning In NRT_SUPER_PRIMITIVE, the [K_x] and [Z_x] set in an earlier session of that mode
-     * take effect again upon re-entering it.
+     * @warning [K_x] and [Z_x] are reset to their nominal values every time the robot enters an
+     * applicable control mode.
      */
     void SetCartesianImpedance(JointGroup group, const std::array<double, kCartDoF>& K_x,
         const std::array<double, kCartDoF>& Z_x = {0.7, 0.7, 0.7, 0.7, 0.7, 0.7});
@@ -914,8 +914,8 @@ public:
      * @note Applicable control modes: RT_CARTESIAN_MOTION_FORCE, NRT_CARTESIAN_MOTION_FORCE,
      * NRT_SUPER_PRIMITIVE.
      * @note This function blocks until the request is successfully delivered.
-     * @warning The maximum contact wrench regulation is disabled again upon re-entering the
-     * applicable control modes.
+     * @warning The maximum contact wrench regulation is disabled again every time the robot enters
+     * an applicable control mode.
      */
     void SetMaxContactWrench(JointGroup group, const std::array<double, kCartDoF>& max_wrench);
 
@@ -935,8 +935,8 @@ public:
      * @note Applicable control modes: RT_CARTESIAN_MOTION_FORCE, NRT_CARTESIAN_MOTION_FORCE,
      * NRT_SUPER_PRIMITIVE.
      * @note This function blocks until the request is successfully delivered.
-     * @warning The reference joint positions will be automatically reset to the robot's current
-     * joint positions upon re-entering the applicable control modes.
+     * @warning The reference joint positions are reset to the robot's current joint positions every
+     * time the robot enters an applicable control mode.
      * @par Null-space posture control
      * Similar to human arm, a robotic arm with redundant joint-space degree(s) of freedom (DoF > 6)
      * can change its overall posture without affecting the ongoing primary task. This is achieved
@@ -971,8 +971,8 @@ public:
      * @note Applicable control modes: RT_CARTESIAN_MOTION_FORCE, NRT_CARTESIAN_MOTION_FORCE,
      * NRT_SUPER_PRIMITIVE.
      * @note This function blocks until the request is successfully delivered.
-     * @warning The optimization weights will be automatically reset to the provided default values
-     * upon re-entering the applicable control modes.
+     * @warning The optimization weights are reset to the provided default values every time the
+     * robot enters an applicable control mode.
      */
     void SetNullSpaceObjectives(JointGroup group, double linear_manipulability = 0.0,
         double angular_manipulability = 0.0, double ref_positions_tracking = 0.5);
@@ -999,9 +999,8 @@ public:
      * @warning The maximum linear velocity protection for force control axes is only effective
      * under active force control (i.e. passive force control disabled), see
      * SetPassiveForceControl().
-     * @warning In NRT_SUPER_PRIMITIVE, the force control axes and [max_linear_vel] set in an
-     * earlier session of that mode take effect again upon re-entering it, so force control is not
-     * necessarily disabled there. Set them again after entering the mode.
+     * @warning Force control is disabled for all Cartesian axes and [max_linear_vel] is reset to
+     * its default value [1.0, 1.0, 1.0] every time the robot enters an applicable control mode.
      */
     void SetForceControlAxis(JointGroup group, const std::array<bool, kCartDoF>& enabled_axes,
         const std::array<double, kCartDoF / 2>& max_linear_vel = {1.0, 1.0, 1.0});
@@ -1029,9 +1028,9 @@ public:
      * NRT_SUPER_PRIMITIVE.
      * @note This function blocks until the request is successfully delivered.
      * @note If not set, the force control frame has the orientation of the TCP frame and moves with
-     * the TCP. In RT_CARTESIAN_MOTION_FORCE and NRT_CARTESIAN_MOTION_FORCE, the frame set in an
-     * earlier session of the same mode is kept upon re-entering it, each mode keeping its own.
-     * NRT_SUPER_PRIMITIVE resets it to the orientation of the TCP frame upon entering.
+     * the TCP.
+     * @warning The force control frame is reset to the orientation of the TCP frame every time the
+     * robot enters an applicable control mode.
      * @warning With [root_coord] being TCP, the force control frame moves with the TCP. With
      * [root_coord] being WORLD, the requested orientation is converted to one relative to the TCP
      * once, when the robot handles the request, so the force control frame rotates with the TCP
@@ -1064,14 +1063,18 @@ public:
      * @throw std::invalid_argument if [group] is not an existing single-arm joint group in the
      * connected robot.
      * @throw std::logic_error if the robot is not in the correct control mode.
-     * @throw std::runtime_error if failed to deliver the request to the connected robot.
-     * @note Applicable control modes: IDLE.
+     * @throw std::runtime_error if the robot rejected the request because force control is enabled
+     * for any Cartesian axis of [group], or if failed to deliver the request to the connected
+     * robot.
+     * @note Applicable control modes: RT_CARTESIAN_MOTION_FORCE, NRT_CARTESIAN_MOTION_FORCE.
+     * NRT_SUPER_PRIMITIVE always uses active force control.
      * @note This function blocks until the request is successfully delivered.
-     * @note If not set, the passive force control is disabled by default. The setting takes effect
-     * upon entering RT_CARTESIAN_MOTION_FORCE or NRT_CARTESIAN_MOTION_FORCE, and persists across
-     * control mode switches and client sessions until changed again or the robot reboots.
-     * @warning Passive force control is not supported in NRT_SUPER_PRIMITIVE, which always uses
-     * active force control.
+     * @note This function can only be called while force control is disabled for all Cartesian
+     * axes of [group], e.g. after entering the control mode and before calling
+     * SetForceControlAxis(), so that the gains of the force control loop never change while it is
+     * in use.
+     * @warning Passive force control is disabled again every time the robot enters an applicable
+     * control mode.
      * @par Difference between active and passive force control
      * Active force control uses a feedback loop to reduce the error between target wrench and
      * measured wrench. This method results in better force tracking performance, but at the cost of

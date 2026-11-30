@@ -284,20 +284,21 @@ int main(int argc, char* argv[])
             robot.SetForceControlFrame(group, force_ctrl_frame);
         }
 
+        // Uncomment the following line to enable passive force control, otherwise active force
+        // control is used by default. Must be set before any axis is force controlled. See function
+        // doc for more details
+        /*
+        for (const auto& [group, _] : single_arm_groups) {
+            robot.SetPassiveForceControl(group, true);
+        }
+        */
+
         // Set which Cartesian axis(s) to activate for force control. See function doc for more
         // details. Here we only active Z axis
         for (const auto& [group, _] : single_arm_groups) {
             robot.SetForceControlAxis(
                 group, std::array<bool, rdk::kCartDoF> {false, false, true, false, false, false});
         }
-
-        // Uncomment the following line to enable passive force control, otherwise active force
-        // control is used by default. See function doc for more details
-        /*
-        for (const auto& [group, _] : single_arm_groups) {
-            robot.SetPassiveForceControl(group, true);
-        }
-        */
 
         // NOTE: motion control always uses robot world frame, while force control can use
         // either world or TCP frame as reference frame
