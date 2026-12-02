@@ -46,11 +46,12 @@ constexpr size_t kMaxExtAxes = 6;
 enum class ProductModel
 {
     UNKNOWN = 0,
-    Enlight_L,  /// Enlight-L standard version
-    Enlight_LL, /// Enlight-LL: Dual Enlight-L with customizable mounting poses
-    MICO_Core,  /// MICO-Core: Dual Enlight-L with fixed-mounting upper body
-    MICO_Plus,  /// MICO-Plus: MICO-Core with pan-tilt torso
-    MICO_Ultra, /// MICO-Ultra: MICO-Plus with mobile base
+    Enlight_L,    /// Enlight-L standard version
+    Enlight_LL,   /// Enlight-LL: Dual Enlight-L with customizable mounting poses
+    MICO_Core,    /// MICO-Core: Dual Enlight-L with fixed-mounting upper body
+    MICO_Plus,    /// MICO-Plus: MICO-Core with pan-tilt torso
+    MICO_Ultra_D, /// MICO-Ultra-D: MICO-Plus on a differential-drive mobile base
+    MICO_Ultra_O, /// MICO-Ultra-O: MICO-Plus on an omnidirectional mobile base
 };
 
 /**
