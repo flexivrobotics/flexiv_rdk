@@ -200,15 +200,22 @@ public:
      * @brief [Blocking] Set safety limits on the joint velocities of the manipulator, which will
      * honor this setting when making movements under the normal state.
      * @param[in] max_velocities Maximum joint velocities for normal state: \f$ \dot{q}_{max} \in
-     * \mathbb{R}^{n \times 1} \f$. Valid range: [0.8727, joint_velocity_normal_limits]. Unit: \f$
-     * [rad/s] \f$.
+     * \mathbb{R}^{n \times 1} \f$. Valid range: [0.8727,
+     * default_limits().dq_max_normal]. Unit: \f$ [rad/s] \f$.
      * @throw std::invalid_argument if [max_velocities] contains any value outside the valid range,
      * or its size does not match manipulator DoF.
      * @throw std::logic_error if robot is not in the correct control mode, or this instance was
      * created without a password.
      * @throw std::runtime_error if the request failed, e.g. it could not be delivered to the
-     * connected robot, or the robot rejected the password, see Safety(const Robot&, const
-     * std::string&).
+     * connected robot, the robot rejected the password, see Safety(const Robot&, const
+     * std::string&), or a joint's reduced-state limit would exceed its normal-state limit.
+     * @note The robot rejects the request if it would leave any joint's reduced-state limit above
+     * its normal-state limit. It compares with the limits as last set, including changes that take
+     * effect only after a reboot, which current_limits() does not show. To change both limits, set
+     * the reduced-state limits to 0.8727 first, then the normal-state limits to their targets,
+     * then the reduced-state limits to theirs. This works for any targets whose reduced-state limit
+     * does not exceed the normal-state limit of the same joint, and if it stops part way, the
+     * limits it leaves are lower, not higher.
      * @note Applicable control modes: IDLE.
      * @note This function blocks until the request is successfully delivered.
      * @warning A reboot is required for the updated safety settings to take effect. After reboot,
@@ -220,15 +227,22 @@ public:
      * @brief [Blocking] Set safety limits on the joint velocities of the manipulator, which will
      * honor this setting when making movements under the reduced state.
      * @param[in] max_velocities Maximum joint velocities for reduced state: \f$ \dot{q}_{max} \in
-     * \mathbb{R}^{n \times 1} \f$. Valid range: [0.8727, joint_velocity_normal_limits]. Unit: \f$
-     * [rad/s] \f$.
+     * \mathbb{R}^{n \times 1} \f$. Valid range: [0.8727,
+     * default_limits().dq_max_normal]. Unit: \f$ [rad/s] \f$.
      * @throw std::invalid_argument if [max_velocities] contains any value outside the valid range,
      * or its size does not match manipulator DoF.
      * @throw std::logic_error if robot is not in the correct control mode, or this instance was
      * created without a password.
      * @throw std::runtime_error if the request failed, e.g. it could not be delivered to the
-     * connected robot, or the robot rejected the password, see Safety(const Robot&, const
-     * std::string&).
+     * connected robot, the robot rejected the password, see Safety(const Robot&, const
+     * std::string&), or a joint's reduced-state limit would exceed its normal-state limit.
+     * @note The robot rejects the request if it would leave any joint's reduced-state limit above
+     * its normal-state limit. It compares with the limits as last set, including changes that take
+     * effect only after a reboot, which current_limits() does not show. To change both limits, set
+     * the reduced-state limits to 0.8727 first, then the normal-state limits to their targets,
+     * then the reduced-state limits to theirs. This works for any targets whose reduced-state limit
+     * does not exceed the normal-state limit of the same joint, and if it stops part way, the
+     * limits it leaves are lower, not higher.
      * @note Applicable control modes: IDLE.
      * @note This function blocks until the request is successfully delivered.
      * @warning A reboot is required for the updated safety settings to take effect. After reboot,

@@ -76,10 +76,20 @@ public:
      * @throw std::invalid_argument if [cali_posture] contains any value outside the valid range, or
      * its size does not match robot DoF.
      * @throw std::logic_error if robot is not in the correct control mode.
-     * @throw std::runtime_error if fault occurred during the calibration or failed to save the
-     * calibration result.
+     * @throw std::runtime_error if fault occurred during the calibration, if the robot did not
+     * reach the calibration posture within 120 seconds, if the calibration did not finish within
+     * 300 seconds, or if failed to save the calibration result.
      * @note Applicable control modes: IDLE.
-     * @note This function blocks until the calibration is finished.
+     * @note This function blocks until the calibration is finished. The robot is put back to IDLE
+     * before this function returns, including when it throws after the robot switched to
+     * NRT_PRIMITIVE_EXECUTION, even if the switch was not confirmed, but not when another client
+     * switched it to another mode meanwhile. A failure to put it back is logged as a warning and
+     * does not discard the saved calibration result. After a fault, the robot itself drops to IDLE
+     * and stays in IDLE once the fault is cleared.
+     * @warning If the switch to NRT_PRIMITIVE_EXECUTION was not confirmed and the robot applies it
+     * more than 1 second after this function gave up on it, the robot is left in
+     * NRT_PRIMITIVE_EXECUTION with nothing running. Call Robot::Stop() before the next calibration
+     * in that case.
      * @warning The robot needs to be rebooted for the calibration result to take effect.
      * @par How to determine when this calibration is needed?
      * 1. When the robot is static and there's no payload or external force exerted on it, if

@@ -151,11 +151,24 @@ public:
      * @param[in] tool_mounted Whether the tool to be calibrated is mounted on the robot flange when
      * triggering this calibration process. See details below.
      * @throw std::logic_error if robot is not in the correct control mode.
-     * @throw std::runtime_error if fault occurred during the calibration or failed to get the
-     * calibration result.
+     * @throw std::runtime_error if the calibration plan did not start within 10 seconds or ended
+     * immediately, e.g. because the connected robot does not support payload calibration via RDK,
+     * if fault occurred during the calibration, if the calibration did not finish within 600
+     * seconds, or if failed to get the calibration result.
      * @note Applicable control modes: IDLE.
-     * @note This function blocks until the calibration is finished.
+     * @note This function blocks until the calibration is finished. The robot is put back to IDLE
+     * before this function returns, including when it throws after the robot switched to
+     * NRT_PLAN_EXECUTION, even if the switch was not confirmed, but not when another client
+     * switched it to another mode meanwhile. A failure to put it back is logged as a warning and
+     * does not discard the calibration result. After a fault, the robot itself drops to IDLE and
+     * stays in IDLE once the fault is cleared.
+     * @warning If the switch to NRT_PLAN_EXECUTION was not confirmed and the robot applies it more
+     * than 1 second after this function gave up on it, the robot is left in NRT_PLAN_EXECUTION with
+     * nothing running. Call Robot::Stop() before the next calibration in that case.
      * @warning [tcp_location] in the returned struct will be zeros and should be ignored.
+     * @warning Payload calibration via RDK requires the calibration plans to be installed on the
+     * connected robot, which is not the case for every robot model. Calling this function on a
+     * robot without them throws std::runtime_error naming the plan that did not start.
      * @par How to properly calibrate the payload parameters of a tool?
      * 1. Call Switch("Flange") to disable any active tool from the robot software.
      * 2. Physically mount the tool to be calibrated to robot flange.
