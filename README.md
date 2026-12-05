@@ -84,9 +84,9 @@ For example:
 
    This will invoke the installation of Xcode Command Line Tools, then follow the prompted window to finish the installation.
 
-2. Install CMake using package manager:
+2. Install CMake and GnuPG using package manager:
 
-       brew install cmake
+       brew install cmake gnupg
 
 #### Windows
 
@@ -115,6 +115,8 @@ The following steps are mostly the same on all supported platforms, with some va
 
    > [!NOTE]
    > `-D` followed by `CMAKE_INSTALL_PREFIX` sets the absolute path of the installation directory, which should be the one chosen in step 1.
+
+   This step downloads the prebuilt library from the GitHub release and verifies it against the release's GPG-signed checksums, which requires `gpg`. It comes with Ubuntu and Git for Windows; on macOS, install it with `brew install gnupg`. See [RELEASING.md](RELEASING.md#automatic-verification-at-build-time) for details.
 
 4. Install `flexiv_rdk` C++ library to `CMAKE_INSTALL_PREFIX` path, which may or may not be globally discoverable by CMake depending on the location:
 
