@@ -48,9 +48,8 @@ endif()
 # Requires gpg. See SECURITY.md and RELEASING.md.
 option(FLEXIV_RDK_VERIFY_SIGNATURE "Verify the GPG signature of the downloaded release assets" OFF)
 # Public key and fingerprint of the Flexiv RDK release signing key.
-# TODO: placeholders until the release signing key is published, see cmake/flexiv_release_key.asc.
 set(FLEXIV_RDK_RELEASE_KEY_FILE ${CMAKE_CURRENT_SOURCE_DIR}/cmake/flexiv_release_key.asc)
-set(FLEXIV_RDK_RELEASE_KEY_FINGERPRINT "TODO_PUBLISH_RELEASE_KEY_FINGERPRINT")
+set(FLEXIV_RDK_RELEASE_KEY_FINGERPRINT "22E4F4B0C4FD48BCB2C45023D263875A7A675616")
 
 # All assets of this version are downloaded from its GitHub release
 set(RDK_RELEASE_URL https://github.com/flexivrobotics/flexiv_rdk/releases/download/v${PROJECT_VERSION})

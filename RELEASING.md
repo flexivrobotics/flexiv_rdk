@@ -5,63 +5,107 @@ what they download. For reporting vulnerabilities, see [SECURITY.md](SECURITY.md
 
 ## Policy
 
-1. **Signed, annotated tags.** Every release is tagged with an annotated, GPG-signed tag made with
-   the Flexiv RDK release signing key:
+1. **Version tags.** A release is tagged `v` followed by `PROJECT_VERSION` in
+   [CMakeLists.txt](CMakeLists.txt), e.g. `v2.2`. `CMakeLists.txt` downloads the prebuilt libraries
+   from the GitHub release of that tag.
 
-       git tag -s vX.Y.Z -m "Flexiv RDK vX.Y.Z"
-       git push origin vX.Y.Z
+2. **Signed, annotated tags.** The final tag of every release is an annotated tag signed with the
+   Flexiv RDK release signing key, on the commit of the release on `main`.
 
-   A release tag is never moved, deleted or re-created once it has been pushed.
+3. **Pre-release, then final release.** A release is first published as a pre-release titled e.g.
+   `v2.2 Draft`, so that the CI of the release pull request can download its libraries through the
+   same URL as users. While it is a pre-release, its tag may still be moved and its assets
+   replaced. Once it is turned into the final release, its tag is never moved, deleted or
+   re-created, and its assets (the prebuilt libraries, `SHA256SUMS` and `SHA256SUMS.asc`) are never
+   replaced. Any rebuild, even one with no source change, is published as a new version with a new
+   tag and a new release.
 
-2. **Release assets are immutable.** Once a release is published, its assets (the prebuilt
-   libraries, `SHA256SUMS` and `SHA256SUMS.asc`) are never replaced or re-uploaded. Any rebuild,
-   even one with no source change, is published as a new version by bumping the fourth version
-   component, e.g. `v2.2.0` -> `v2.2.0.1`, with a new tag and a new release.
-
-3. **GitHub immutable releases.** "Immutable releases" is enabled in the repository settings
-   (Settings > General > Releases), so that GitHub itself rejects changes to the tag and assets of a
-   published release. Publish a release only after all of its assets have been uploaded to the
-   draft.
-
-4. **Signed checksums.** Every release publishes, next to its assets:
-   * `SHA256SUMS`: the SHA-256 of every asset, in `sha256sum` format.
+4. **Signed checksums.** Every release publishes, next to its libraries:
+   * `SHA256SUMS`: the SHA-256 of every library, in `sha256sum` format.
    * `SHA256SUMS.asc`: a detached, ASCII-armored GPG signature of `SHA256SUMS` made with the
      release signing key.
 
 5. **Checked-in hashes.** The `lib/*.sha256` files of the release commit contain the SHA-256 of the
-   corresponding assets, so that `CMakeLists.txt` can verify the download even without GPG.
+   corresponding libraries, so that `CMakeLists.txt` can verify the download even without GPG.
 
 ## Release signing key
 
-The public part of the release signing key is committed as
-[cmake/flexiv_release_key.asc](cmake/flexiv_release_key.asc), and its fingerprint is set as
-`FLEXIV_RDK_RELEASE_KEY_FINGERPRINT` in [CMakeLists.txt](CMakeLists.txt) and published in
-[SECURITY.md](SECURITY.md#release-signing-key).
+* Owner: Flexiv RDK Release Signing Key \<github@flexiv.com\>
+* Fingerprint: `22E4F4B0C4FD48BCB2C45023D263875A7A675616`
+* Public key: [cmake/flexiv_release_key.asc](cmake/flexiv_release_key.asc)
 
-> **TODO:** the release signing key has not been published yet. Both files above still contain
-> placeholders, so `-DFLEXIV_RDK_VERIFY_SIGNATURE=ON` fails on purpose until they are filled in.
+The same fingerprint is set as `FLEXIV_RDK_RELEASE_KEY_FINGERPRINT` in
+[CMakeLists.txt](CMakeLists.txt) and published in [SECURITY.md](SECURITY.md#release-signing-key).
 
-The secret key is held only by the release maintainers and is never stored in CI.
+The primary key only certifies and is kept offline. Releases are signed with its signing subkey.
+Signatures made with any of its signing subkeys verify against the same fingerprint. The secret key
+is held only by the release maintainers and is never stored in CI.
 
 ## Release steps
 
-1. Bump the version in `CMakeLists.txt` (`project(... VERSION ...)`) and `doc/Doxyfile.in`
-   (`PROJECT_NUMBER`), and in the Python package.
-2. Build the release libraries for every platform, and update `lib/*.sha256` with their SHA-256.
-   The Linux build also regenerates `sbom/flexiv_rdk.cdx.json` and updates
-   `.github/scripts/check_artifacts.sh`; commit them together with the checksums.
-3. Generate and sign the checksum list over the exact files that will be uploaded, using
-   `scripts/generate_release_checksums.sh` in the library source repository:
+The steps use `v2.2` as an example. Replace it with the version being released.
 
-       export RDK_RELEASE_SIGNING_KEY=<release key fingerprint>
-       bash scripts/generate_release_checksums.sh --output-dir <dir> <artifact>...
+1. **Prepare the release branch.** On `release/v2.2`, bump the version in `CMakeLists.txt`
+   (`project(... VERSION ...)`), `doc/Doxyfile.in` (`PROJECT_NUMBER`) and the Python package.
+   Create a GitHub release with tag `v2.2`, titled `v2.2 Draft` and marked as a pre-release.
+   Publish it, since only the assets of a published release can be downloaded without
+   authentication. The tag can point at any commit until step 8.
+
+2. **Upload the libraries.** Build the release libraries for every platform and upload them to the
+   pre-release:
+
+       gh release upload v2.2 --clobber <libraries>
+
+   Commit their SHA-256 to `lib/*.sha256`. The Linux build also regenerates
+   `sbom/flexiv_rdk.cdx.json` and updates `.github/scripts/check_artifacts.sh`. Commit them
+   together with the checksums.
+
+3. **Check the uploaded libraries.** Download them back from the pre-release and check them against
+   `lib/*.sha256`. Every line must say `OK`:
+
+       gh release download v2.2 -D <dir> -p '*.so' -p '*.dylib' -p '*.dll' -p '*.lib'
+       cd <dir> && for f in *; do echo "$(tr -d '[:space:]' < <flexiv_rdk>/lib/$f.sha256)  $f"; done | sha256sum -c
+
+4. **Sign the checksum list.** Generate and sign it over the downloaded files, using
+   `scripts/generate_release_checksums.sh` in the library source repository, then upload it:
+
+       export RDK_RELEASE_SIGNING_KEY=22E4F4B0C4FD48BCB2C45023D263875A7A675616
+       bash scripts/generate_release_checksums.sh --output-dir <dir>/sums <dir>/*
+       gh release upload v2.2 --clobber <dir>/sums/SHA256SUMS <dir>/sums/SHA256SUMS.asc
 
    The script refuses to run if `RDK_RELEASE_SIGNING_KEY` is not set, and checks the signature it
-   just made.
-4. Commit, then create and push the signed tag (see Policy 1).
-5. Create a draft GitHub release for the tag, upload all libraries plus `SHA256SUMS` and
-   `SHA256SUMS.asc`, then publish it.
-6. Download the published assets again and verify them as described below.
+   just made. If a library is rebuilt after this step, repeat steps 2 to 4.
+
+5. **Check the signed download.** In a new build directory, run
+   `cmake .. -DFLEXIV_RDK_VERIFY_SIGNATURE=ON`. It must report that the signature and the library
+   were verified (see [Automatic verification at build time](#automatic-verification-at-build-time)).
+
+6. **Write the release notes** into the pre-release:
+
+       gh release edit v2.2 --notes-file <release notes>
+
+7. **Merge.** Open a pull request from `release/v2.2` to `main`. Its CI downloads the libraries from
+   the pre-release through the `v2.2` tag. Squash merge it once CI passes.
+
+8. **Tag the release on `main`.** Move the tag to the squash commit as a signed tag. Use the
+   identity of the signing key as the tagger, so that GitHub shows the tag as verified:
+
+       git fetch origin
+       git -c user.name="Flexiv Robotics" -c user.email="github@flexiv.com" \
+           tag -s -f -u 22E4F4B0C4FD48BCB2C45023D263875A7A675616 v2.2 -m "Flexiv RDK v2.2" origin/main
+       git verify-tag v2.2
+       git push -f origin refs/tags/v2.2
+
+   Moving the tag does not change the assets, so the signature of step 4 stays valid.
+
+9. **Finalize** the release: give it its final title, and turn it from a pre-release into the
+   latest release:
+
+       gh release edit v2.2 --title v2.2 --prerelease=false --latest
+
+   From now on, the tag and assets of `v2.2` are never changed (see Policy 3).
+
+10. **Verify the published release** from a clean clone, as described below.
 
 ## Verifying a release
 
@@ -69,11 +113,11 @@ Import the release signing key and check that its fingerprint matches the one pu
 [SECURITY.md](SECURITY.md#release-signing-key):
 
     gpg --import cmake/flexiv_release_key.asc
-    gpg --fingerprint <fingerprint>
+    gpg --fingerprint 22E4F4B0C4FD48BCB2C45023D263875A7A675616
 
 Verify the tag:
 
-    git verify-tag vX.Y.Z
+    git verify-tag vX.Y
 
 Verify the checksum list and the downloaded assets (run in the directory holding the downloads):
 
