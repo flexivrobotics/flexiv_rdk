@@ -3,7 +3,8 @@
  * This tutorial runs real-time joint floating with gentle velocity damping, gravity compensation,
  * and soft protection against position limits. This example is ideal for verifying the system's
  * whole-loop real-timeliness, accuracy of the robot dynamics model, and joint torque control
- * performance. If everything works well, all joints should float smoothly.
+ * performance. If everything works well, all joints of the arms should float smoothly. The external
+ * axes, if any, hold their position.
  * @copyright Copyright (C) 2016-2026 Flexiv Ltd. All Rights Reserved.
  * @author Flexiv
  */
@@ -11,8 +12,8 @@
 #include <flexiv/rdk/robot.hpp>
 #include <flexiv/rdk/scheduler.hpp>
 #include <flexiv/rdk/utility.hpp>
-#include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <iostream>
 #include <string>
 #include <thread>
@@ -21,7 +22,8 @@
 using namespace flexiv;
 
 namespace {
-/** Joint velocity damping gains for floating */
+/** Joint velocity damping gains for floating, for the 7 joints of an arm. Any further joints in an
+ * arm's joint group (e.g. external axes locked to the arm) float without damping */
 const std::vector<double> kFloatingDamping = {10.0, 10.0, 5.0, 5.0, 1.0, 1.0, 1.0};
 
 /** Atomic signal to stop scheduler tasks */
@@ -49,18 +51,24 @@ void PeriodicTask(rdk::Robot& robot, const std::map<rdk::JointGroup, std::string
                 "PeriodicTask: Fault occurred on the connected robot, exiting ...");
         }
 
-        std::map<rdk::JointGroup, rdk::RtJointTorqueCmd> rt_cmds;
+        // Monitor timeliness of the real-time commands. The RT streaming functions only log a
+        // warning when commands arrive late and do not throw, so the application must poll this
+        if (robot.reached_timeliness_failure_limit()) {
+            throw std::runtime_error("PeriodicTask: Timeliness failure limit reached, exiting ...");
+        }
+
+        std::map<rdk::JointGroup, rdk::RtCmd> rt_cmds;
         const auto all_states = robot.states();
         for (const auto& [group, _] : exe_groups) {
             const auto& states = all_states.at(group);
             std::vector<double> target_torque(states.q.size());
 
-            // Don't add damping for external axis
-            if (group != rdk::JointGroup::EXT_AXIS) {
-                // Add some velocity damping
-                for (size_t i = 0; i < target_torque.size(); ++i) {
-                    target_torque[i] += -kFloatingDamping[i] * states.dtheta[i];
-                }
+            // Add some velocity damping to the arm joints, which are the last joints of the group
+            const size_t num_damped = std::min(target_torque.size(), kFloatingDamping.size());
+            const size_t first_damped = target_torque.size() - num_damped;
+            for (size_t i = 0; i < num_damped; ++i) {
+                target_torque[first_damped + i]
+                    += -kFloatingDamping[i] * states.dtheta[first_damped + i];
             }
 
             rt_cmds[group] = rdk::RtJointTorqueCmd(target_torque, true, true);
@@ -68,10 +76,10 @@ void PeriodicTask(rdk::Robot& robot, const std::map<rdk::JointGroup, std::string
 
         // Send target joint torque to RDK server, enable gravity compensation and joint limits soft
         // protection
-        robot.StreamJointTorque(rt_cmds);
+        robot.ExecuteRtCmd(rt_cmds);
 
     } catch (const std::exception& e) {
-        spdlog::error(e.what());
+        std::cerr << "[error] " << e.what() << std::endl;
         g_stop_sched = true;
     }
 }
@@ -89,12 +97,13 @@ int main(int argc, char* argv[])
     std::string robot_sn = argv[1];
 
     // Print description
-    spdlog::info(
-        ">>> Tutorial description <<<\nThis tutorial runs real-time joint floating with gentle "
-        "velocity damping, gravity compensation, and soft protection against position limits. This "
-        "example is ideal for verifying the system's whole-loop real-timeliness, accuracy of the "
-        "robot dynamics model, and joint torque control performance. If everything works well, all "
-        "joints should float smoothly.\n");
+    std::cout << ">>> Tutorial description <<<\nThis tutorial runs real-time joint floating with "
+                 "gentle velocity damping, gravity compensation, and soft protection against "
+                 "position limits. This example is ideal for verifying the system's whole-loop "
+                 "real-timeliness, accuracy of the robot dynamics model, and joint torque control "
+                 "performance. If everything works well, all joints of the arms should float "
+                 "smoothly. The external axes, if any, hold their position.\n"
+              << std::endl;
 
     try {
         // RDK Initialization
@@ -104,40 +113,37 @@ int main(int argc, char* argv[])
 
         // Clear fault on the connected robot if any
         if (robot.fault()) {
-            spdlog::warn("Fault occurred on the connected robot, trying to clear ...");
+            std::cerr << "[warn] Fault occurred on the connected robot, trying to clear ..."
+                      << std::endl;
             // Try to clear the fault
             if (!robot.ClearFault()) {
-                spdlog::error("Fault cannot be cleared, exiting ...");
+                std::cerr << "[error] Fault cannot be cleared, exiting ..." << std::endl;
                 return 1;
             }
-            spdlog::info("Fault on the connected robot is cleared");
+            std::cout << "Fault on the connected robot is cleared" << std::endl;
         }
 
         // Servo on the robot, make sure the E-stop is released
-        spdlog::info("Servo on the robot ...");
+        std::cout << "Servo on the robot ..." << std::endl;
         robot.ServoOn();
 
         // Wait for the robot to become operational
         while (!robot.operational()) {
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }
-        spdlog::info("Robot is now operational");
+        std::cout << "Robot is now operational" << std::endl;
 
         // Move robot to home pose
-        spdlog::info("Moving to home pose");
+        std::cout << "Moving to home pose" << std::endl;
         robot.Home();
 
         // Real-time Joint Floating
         // =========================================================================================
-        // Direct joint control can be executed by single-arm joint groups and the external axis
-        auto exe_groups = robot.info().single_arm_groups;
+        // Float the single-arm joint groups. The external axis joint group (if it exists) cannot
+        // be torque controlled directly, so it is left out of the commands and holds its position
+        const auto exe_groups = robot.info().single_arm_groups;
         if (exe_groups.empty()) {
             throw std::runtime_error("No single-arm joint group found on the connected robot");
-        }
-        // The external axis joint group (if exists) also supports direct joint control
-        if (robot.info().all_groups.contains(rdk::JointGroup::EXT_AXIS)) {
-            exe_groups.emplace(
-                rdk::JointGroup::EXT_AXIS, robot.info().all_groups.at(rdk::JointGroup::EXT_AXIS));
         }
 
         // Switch to real-time joint torque control mode
@@ -159,7 +165,7 @@ int main(int argc, char* argv[])
         scheduler.Stop();
 
     } catch (const std::exception& e) {
-        spdlog::error(e.what());
+        std::cerr << "[error] " << e.what() << std::endl;
         return 1;
     }
 

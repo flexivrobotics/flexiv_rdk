@@ -1,16 +1,23 @@
 /**
  * @file data.hpp
  * @brief Header file containing various constant expressions, data structures, and enums.
+ * @note Thread safety: all functions declared in this file are thread-safe and can be called
+ * concurrently from multiple threads. The data structs themselves hold no internal
+ * synchronization, so an instance shared between threads still needs to be externally
+ * synchronized while it's being modified.
  * @copyright Copyright (C) 2016-2026 Flexiv Ltd. All Rights Reserved.
  */
 
 #ifndef FLEXIV_RDK_DATA_HPP_
 #define FLEXIV_RDK_DATA_HPP_
 
+#include "export.hpp"
+
 #include <array>
 #include <vector>
 #include <string>
 #include <ostream>
+#include <type_traits>
 #include <variant>
 #include <chrono>
 #include <map>
@@ -25,9 +32,10 @@ constexpr size_t kSerialJointDoF = 7;
 /** Size of pose array (3 position + 4 quaternion) */
 constexpr size_t kPoseSize = 7;
 
-/** Number of digital IO ports: 16 on the control box + 2 in each wrist connector * maximum 2 wrists
- */
-constexpr size_t kIOPorts = 16 + 2 * 2;
+/** Number of digital IO ports, ordered as: 16 on the control box, then the M8 connector of each
+ * wrist (2 ports * maximum 2 wrists), then the pogo pin connector of each wrist (2 ports * maximum
+ * 2 wrists)  */
+constexpr size_t kIOPorts = 16 + 2 * 2 + 2 * 2;
 
 /** Maximum number of external axes */
 constexpr size_t kMaxExtAxes = 6;
@@ -38,18 +46,19 @@ constexpr size_t kMaxExtAxes = 6;
 enum class ProductModel
 {
     UNKNOWN = 0,
-    Enlight_L,  /// Enlight-L standard version
-    Enlight_LL, /// Enlight-LL: Dual Enlight-L with customizable mounting poses
-    MICO_Core,  /// MICO-Core: Dual Enlight-L with fixed-mounting upper body
-    MICO_Plus,  /// MICO-Plus: MICO-Core with pan-tilt torso
-    MICO_Ultra, /// MICO-Ultra: MICO-Plus with mobile base
+    Enlight_L,    /// Enlight-L standard version
+    Enlight_LL,   /// Enlight-LL: Dual Enlight-L with customizable mounting poses
+    MICO_Core,    /// MICO-Core: Dual Enlight-L with fixed-mounting upper body
+    MICO_Plus,    /// MICO-Plus: MICO-Core with pan-tilt torso
+    MICO_Ultra_D, /// MICO-Ultra-D: MICO-Plus on a differential-drive mobile base
+    MICO_Ultra_O, /// MICO-Ultra-O: MICO-Plus on an omnidirectional mobile base
 };
 
-/** Map ProductModel enums to strings */
-inline const std::map<ProductModel, std::string> kProductModelNames
-    = {{ProductModel::UNKNOWN, "UNKNOWN"}, {ProductModel::Enlight_L, "Enlight-L"},
-        {ProductModel::Enlight_LL, "Enlight-LL"}, {ProductModel::MICO_Core, "MICO-Core"},
-        {ProductModel::MICO_Plus, "MICO-Plus"}, {ProductModel::MICO_Ultra, "MICO-Ultra"}};
+/**
+ * @brief Map ProductModel enums to strings.
+ * @return Const reference to the ProductModel-to-string lookup table.
+ */
+RDK_API const std::map<ProductModel, std::string>& ProductModelNames();
 
 /**
  * @brief All possible joint groups of the robot.
@@ -58,7 +67,7 @@ enum class JointGroup
 {
     UNKNOWN = -1, ///< Unknown group
     ALL = 0,      ///< The full system, including all actuated joints
-    ARMS = 2,     ///< The dual arms as a whole, only applicable to dual-arm robots
+    ARMS = 2,     ///< The dual arms as a whole, or the same joints as ARM_1 on single-arm robots
     ARM_1 = 3,    ///< The 1st single arm in a dual-arm robot or the only arm in a single-arm robot
     ARM_2 = 4,    ///< The 2nd single arm in a dual-arm robot, not applicable to single-arm robots
     EXT_AXIS = 5, ///< External axis(es) for workspace extension
@@ -67,19 +76,33 @@ enum class JointGroup
     LAST = EXT_AXIS,
 };
 
-/** Map JointGroup enums to strings */
-inline const std::map<JointGroup, std::string> kJointGroupNames {
-    {JointGroup::UNKNOWN, "UNKNOWN"},
-    {JointGroup::ALL, "ALL"},
-    {JointGroup::ARMS, "ARMS"},
-    {JointGroup::ARM_1, "ARM_1"},
-    {JointGroup::ARM_2, "ARM_2"},
-    {JointGroup::EXT_AXIS, "EXT_AXIS"},
+/**
+ * @brief Map JointGroup enums to strings.
+ * @return Const reference to the JointGroup-to-string lookup table.
+ */
+RDK_API const std::map<JointGroup, std::string>& JointGroupNames();
+
+/**
+ * @brief Type of an actuated joint, which decides the unit its position is expressed in.
+ * @see RobotInfo::joint_types.
+ */
+enum class JointType
+{
+    UNKNOWN = 0, ///< Unknown joint type
+    REVOLUTE,    ///< Rotates about its axis, positions in [rad] and velocities in [rad/s]
+    PRISMATIC,   ///< Translates along its axis, positions in [m] and velocities in [m/s]
 };
 
 /**
- * @brief All possible operational statuses of the robot. Except for the first two, the other
- * enumerators indicate the cause of the robot being not ready to operate.
+ * @brief Map JointType enums to strings.
+ * @return Const reference to the JointType-to-string lookup table.
+ */
+RDK_API const std::map<JointType, std::string>& JointTypeNames();
+
+/**
+ * @brief All possible operational statuses of the robot. Except for UNKNOWN, READY and
+ * IN_REDUCED_STATE, the other enumerators indicate the cause of the robot being not ready to
+ * operate.
  * @see Robot::operational_status().
  */
 enum class OperationalStatus
@@ -92,35 +115,34 @@ enum class OperationalStatus
     RELEASING_BRAKE,    ///< Brake release in progress, please wait.
     MINOR_FAULT,        ///< Minor fault occurred, call ClearFault() to try clearing it.
     CRITICAL_FAULT,     ///< Critical fault occurred, call ClearFault() to try clearing it.
-    IN_REDUCED_STATE,   ///< In reduced state, see reduced().
+    IN_REDUCED_STATE,   ///< Ready to be operated, in reduced state, see reduced().
     IN_RECOVERY_STATE,  ///< In recovery state, see recovery().
     IN_MANUAL_MODE,     ///< In Manual mode, need to switch to Auto (Remote) mode.
     IN_AUTO_MODE,       ///< In regular Auto mode, need to switch to Auto (Remote) mode.
 };
 
-/** Map OperationalStatus enums to strings */
-inline const std::map<OperationalStatus, std::string> kOpStatusNames {
-    {OperationalStatus::UNKNOWN, "Unknown status"},
-    {OperationalStatus::READY, "Ready"},
-    {OperationalStatus::BOOTING, "System booting"},
-    {OperationalStatus::ESTOP_NOT_RELEASED, "E-Stop not released"},
-    {OperationalStatus::NOT_SERVO_ON, "Not servo on"},
-    {OperationalStatus::RELEASING_BRAKE, "Releasing brakes"},
-    {OperationalStatus::MINOR_FAULT, "Minor fault occurred"},
-    {OperationalStatus::CRITICAL_FAULT, "Critical fault occurred"},
-    {OperationalStatus::IN_REDUCED_STATE, "In reduced state"},
-    {OperationalStatus::IN_RECOVERY_STATE, "In recovery state"},
-    {OperationalStatus::IN_MANUAL_MODE, "In Manual mode"},
-    {OperationalStatus::IN_AUTO_MODE, "In regular Auto mode"},
-};
+/**
+ * @brief Map OperationalStatus enums to strings.
+ * @return Const reference to the OperationalStatus-to-string lookup table.
+ */
+RDK_API const std::map<OperationalStatus, std::string>& OperationalStatusNames();
 
 /**
- * @brief Type of commonly-used reference coordinates.
+ * @brief Reference coordinate of the force control frame, see Robot::SetForceControlFrame(). The
+ * options are those of the force control frame [forceCoord] of the Cartesian motion-force
+ * primitives in Flexiv Elements, e.g. MoveTraj.
  */
 enum class CoordType
 {
-    WORLD, ///< World frame (fixed).
-    TCP,   ///< TCP frame (move with the robot's end effector).
+    /** World frame, "WORLD::WORLD_ORIGIN" in Flexiv Elements. The force control frame stays fixed
+     * in the world frame. */
+    WORLD,
+    /** TCP frame at the moment the force control frame is set, "TCP::START" in Flexiv Elements.
+     * The force control frame then stays fixed in the world frame. */
+    TCP_START,
+    /** TCP frame, "TCP::ONLINE" in Flexiv Elements. The force control frame stays fixed in the TCP
+     * frame, i.e. rotates with the TCP. */
+    TCP_ONLINE,
 };
 
 /**
@@ -189,6 +211,11 @@ struct RobotInfo
     /** Joint-space degrees of freedom for each joint group */
     std::map<JointGroup, size_t> DoF = {};
 
+    /** Type of every joint of all available joint groups, in the same order as the joints of that
+     * group. An arm joint is always JointType::REVOLUTE, whereas an external axis can be of either
+     * type, which is what decides whether its position is in \f$ [rad] \f$ or \f$ [m] \f$. */
+    std::map<JointGroup, std::vector<JointType>> joint_types = {};
+
     /** Nominal Cartesian motion stiffness of all available single-arm joint groups when in
      * Cartesian motion-force control modes: \f$ K_x^{nom} \in \mathbb{R}^{6 \times 1} \f$. Consists
      * of \f$ \mathbb{R}^{3 \times 1} \f$ linear stiffness and \f$ \mathbb{R}^{3 \times 1} \f$
@@ -202,19 +229,23 @@ struct RobotInfo
     std::map<JointGroup, std::vector<double>> K_q_nom = {};
 
     /** Lower software limits of joint positions of all available joint groups: \f$ q_{min} \in
-     * \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad] \f$. */
+     * \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad] \f$ for rotary joints or \f$ [m] \f$ for linear
+     * joints. */
     std::map<JointGroup, std::vector<double>> q_min = {};
 
     /** Upper software limits of joint positions of all available joint groups: \f$ q_{max} \in
-     * \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad] \f$. */
+     * \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad] \f$ for rotary joints or \f$ [m] \f$ for linear
+     * joints. */
     std::map<JointGroup, std::vector<double>> q_max = {};
 
     /** Upper software limits of joint velocities of all available joint groups: \f$ \dot{q}_{max}
-     * \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad/s] \f$. */
+     * \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad/s] \f$ for rotary joints or \f$ [m/s] \f$ for
+     * linear joints. */
     std::map<JointGroup, std::vector<double>> dq_max = {};
 
     /** Upper software limits of joint torques of all available joint groups: \f$ \tau_{max} \in
-     * \mathbb{R}^{n \times 1} \f$. Unit: \f$ [Nm] \f$. */
+     * \mathbb{R}^{n \times 1} \f$. Unit: \f$ [Nm] \f$ for rotary joints or \f$ [N] \f$ for linear
+     * joints. */
     std::map<JointGroup, std::vector<double>> tau_max = {};
 };
 
@@ -230,7 +261,8 @@ struct RobotStates
 
     /**
      * Measured joint positions from the link-side encoder: \f$ q \in \mathbb{R}^{n \times 1} \f$.
-     * This is the direct measurement of joint positions. Unit: \f$ [rad] or [m] \f$.
+     * This is the direct measurement of joint positions.
+     * Unit: \f$ [rad] \f$ for rotary joints or \f$ [m] \f$ for linear joints.
      * @note If a joint has only one encoder, then \f$ \theta = q \f$.
      */
     std::vector<double> q = {};
@@ -238,37 +270,38 @@ struct RobotStates
     /**
      * Measured joint positions from the motor-side encoder: \f$ \theta \in \mathbb{R}^{n \times 1}
      * \f$. This is the indirect measurement of joint positions. \f$ \theta = q + \Delta \f$, where
-     * \f$ \Delta \f$ is the joint's internal deflection between motor and link. Unit: \f$ [rad] or
-     * [m] \f$.
+     * \f$ \Delta \f$ is the joint's internal deflection between motor and link.
+     * Unit: \f$ [rad] \f$ for rotary joints or \f$ [m] \f$ for linear joints.
      * @note If a joint has only one encoder, then \f$ \theta = q \f$.
      */
     std::vector<double> theta = {};
 
     /**
      * Measured joint velocities from the link-side encoder: \f$ \dot{q} \in \mathbb{R}^{n \times
-     * 1} \f$. This is the direct but more noisy measurement of joint velocities. Unit: \f$ [rad/s]
-     * or [m/s] \f$.
+     * 1} \f$. This is the direct but more noisy measurement of joint velocities.
+     * Unit: \f$ [rad/s] \f$ for rotary joints or \f$ [m/s] \f$ for linear joints.
      * @note If a joint has only one encoder, then \f$ \dot{\theta} = \dot{q} \f$.
      */
     std::vector<double> dq = {};
 
     /**
      * Measured joint velocities from the motor-side encoder: \f$ \dot{\theta} \in \mathbb{R}^{n
-     * \times 1} \f$. This is the indirect but less noisy measurement of joint velocities. Unit: \f$
-     * [rad/s] or [m/s] \f$.
+     * \times 1} \f$. This is the indirect but less noisy measurement of joint velocities.
+     * Unit: \f$ [rad/s] \f$ for rotary joints or \f$ [m/s] \f$ for linear joints.
      * @note If a joint has only one encoder, then \f$ \dot{\theta} = \dot{q} \f$.
      */
     std::vector<double> dtheta = {};
 
     /**
-     * Measured joint torques: \f$ \tau \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [Nm] \f$.
+     * Measured joint torques: \f$ \tau \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [Nm] \f$ for
+     * rotary joints or \f$ [N] \f$ for linear joints.
      * @note If a joint has no torque measurement, the corresponding value will be 0.
      */
     std::vector<double> tau = {};
 
     /**
      * Numerical derivative of measured joint torques: \f$ \dot{\tau} \in \mathbb{R}^{n \times 1}
-     * \f$. Unit: \f$ [Nm/s] \f$.
+     * \f$. Unit: \f$ [Nm/s] \f$ for rotary joints or \f$ [N/s] \f$ for linear joints.
      * @note If a joint has no torque measurement, the corresponding value will be 0.
      */
     std::vector<double> tau_dot = {};
@@ -276,14 +309,15 @@ struct RobotStates
     /**
      * Estimated external joint torques: \f$ \hat \tau_{ext} \in \mathbb{R}^{n \times 1} \f$.
      * Produced by any external contact (with robot body or end-effector) that does not belong to
-     * the known robot model. Unit: \f$ [Nm] \f$.
+     * the known robot model. Unit: \f$ [Nm] \f$ for rotary joints or \f$ [N] \f$ for linear joints.
      * @note If a joint has no torque measurement, the corresponding value will be 0.
      */
     std::vector<double> tau_ext = {};
 
     /**
      * Estimated interaction joint torques: \f$ \hat \tau_{int} \in \mathbb{R}^{n \times 1} \f$.
-     * Produced by any interaction forces at the TCP. Unit: \f$ [Nm] \f$.
+     * Produced by any interaction forces at the TCP.
+     * Unit: \f$ [Nm] \f$ for rotary joints or \f$ [N] \f$ for linear joints.
      * @note If a joint has no torque measurement, the corresponding value will be 0.
      */
     std::vector<double> tau_interact = {};
@@ -334,11 +368,13 @@ struct RobotStates
 
     /**
      * Unfiltered tcp_wrench. The data is more noisy but has no filter latency.
+     * Unit: \f$ [N]:[Nm] \f$.
      */
     std::array<double, kCartDoF> raw_tcp_wrench = {};
 
     /**
      * Unfiltered tcp_wrench_local. The data is more noisy but has no filter latency.
+     * Unit: \f$ [N]:[Nm] \f$.
      */
     std::array<double, kCartDoF> raw_tcp_wrench_local = {};
 
@@ -362,19 +398,21 @@ struct RobotActions
     std::pair<int, int> timestamp = {};
 
     /**
-     * Desired joint positions: \f$ q_d \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad] or [m] \f$.
+     * Desired joint positions: \f$ q_d \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad] \f$ for
+     * rotary joints or \f$ [m] \f$ for linear joints.
      */
     std::vector<double> q_d = {};
 
     /**
-     * Desired joint velocities: \f$ \dot{q}_d \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad/s] or
-     * [m/s] \f$.
+     * Desired joint velocities: \f$ \dot{q}_d \in \mathbb{R}^{n \times 1} \f$.
+     * Unit: \f$ [rad/s] \f$ for rotary joints or \f$ [m/s] \f$ for linear joints.
      */
     std::vector<double> dq_d = {};
 
     /**
      * Desired joint torques excluding the compensation of nonlinear dynamics: \f$ \tau_d \in
-     * \mathbb{R}^{n \times 1} \f$. Unit: \f$ [Nm] \f$.
+     * \mathbb{R}^{n \times 1} \f$. Unit: \f$ [Nm] \f$ for rotary joints or \f$ [N] \f$ for linear
+     * joints.
      * @note Nonlinear dynamics include: gravity, centrifugal, and Coriolis. If the robot is static,
      * tau_d will be zeros.
      * @note If a joint has no torque control capability, the corresponding value will be 0.
@@ -412,26 +450,34 @@ struct RobotActions
  */
 struct PlanInfo
 {
-    /** Current primitive name */
+    /** Current primitive name. This and the other node fields below are formatted per arm as
+     * "<arm>:<value>," for every arm, with lowercase arm names and a trailing comma, e.g.
+     * "arm_1:MoveL,arm_2:MoveJ,". The same format is used on single-arm robots, e.g.
+     * "arm_1:MoveL," */
     std::string pt_name = {};
 
-    /** Current node name */
+    /** Current node name, formatted per arm like [pt_name] */
     std::string node_name = {};
 
-    /** Current node path */
+    /** Current node path, formatted per arm like [pt_name] */
     std::string node_path = {};
 
-    /** Current node path time period */
+    /** Current node path time period, formatted per arm like [pt_name] */
     std::string node_path_time_period = {};
 
-    /** Current node path number */
+    /** Current node path number, formatted per arm like [pt_name] */
     std::string node_path_number = {};
 
     /** Assigned plan name */
     std::string assigned_plan_name = {};
 
-    /** Velocity scale */
-    double velocity_scale = {};
+    /**
+     * Percentage scale of the overall velocity of robot motions, the same one that
+     * Robot::SetVelocityScale() sets. Valid range: [0, 100]. 100 means moving with 100% of the
+     * specified motion velocity, and 0 means not moving at all.
+     * @note Only reflects the actual scale while a plan is running, reads 100 otherwise.
+     */
+    unsigned int velocity_scale = {};
 
     /** Waiting for user signal to step the breakpoint */
     bool waiting_for_step = {};
@@ -444,27 +490,73 @@ struct PlanInfo
  * conversion is automatically done when exchanging "JPOS" data type with the robot via functions
  * like Robot::ExecutePrimitive(), Robot::SetGlobalVariables(), etc.
  */
-struct JPos
+struct RDK_API JPos
 {
     /** Default constructor */
     JPos() = default;
 
     /**
      * @brief Custom constructor.
-     * @param[in] q_m Sets struct member [q_m].
+     * @param[in] q_a Sets struct member [q_a].
      * @param[in] q_e Sets struct member [q_e]. Leave empty if there's no external axis.
      */
-    JPos(const std::array<double, kSerialJointDoF>& q_m,
+    JPos(const std::array<double, kSerialJointDoF>& q_a,
         const std::array<double, kMaxExtAxes>& q_e = {})
-    : q_m(q_m)
+    : q_a(q_a)
     , q_e(q_e)
     {
     }
 
-    /** Joint positions of the robot manipulator. Unit: [degree] */
-    std::array<double, kSerialJointDoF> q_m = {};
+    /** Joint positions of the robot arm. Unit: [degree] */
+    std::array<double, kSerialJointDoF> q_a = {};
 
-    /** Joint positions (linear or angular) of the external axes. Unit: [m] or [degree]
+    /** Joint positions of the external axes. Unit: [degree] for rotary joints or [m] for linear
+     * joints
+     * @note If the number of external axes \f$ n_e < kMaxExtAxes \f$, set the first \f$ n_e \f$
+     * elements and leave the rest 0. Leave the whole array empty if there's no external axis. */
+    std::array<double, kMaxExtAxes> q_e = {};
+
+    /** String representation of all data in the struct, separated by space */
+    std::string str() const;
+};
+
+/**
+ * @struct DJPos
+ * @brief Data structure representing the customized data type "DJPOS" in Flexiv Elements, which is
+ * the dual-arm version of "JPOS".
+ * @note Only applicable to dual-arm robots. Both arms share the same set of external axes.
+ * @warning Here [m] is used as the unit of length, whereas [mm] is used in Flexiv Elements. The
+ * conversion is automatically done when exchanging "DJPOS" data type with the robot via functions
+ * like Robot::ExecutePrimitive(), Robot::SetGlobalVariables(), etc.
+ */
+struct RDK_API DJPos
+{
+    /** Default constructor */
+    DJPos() = default;
+
+    /**
+     * @brief Custom constructor.
+     * @param[in] q_a1 Sets struct member [q_a1].
+     * @param[in] q_a2 Sets struct member [q_a2].
+     * @param[in] q_e Sets struct member [q_e]. Leave empty if there's no external axis.
+     */
+    DJPos(const std::array<double, kSerialJointDoF>& q_a1,
+        const std::array<double, kSerialJointDoF>& q_a2,
+        const std::array<double, kMaxExtAxes>& q_e = {})
+    : q_a1(q_a1)
+    , q_a2(q_a2)
+    , q_e(q_e)
+    {
+    }
+
+    /** Joint positions of the 1st robot arm. Unit: [degree] */
+    std::array<double, kSerialJointDoF> q_a1 = {};
+
+    /** Joint positions of the 2nd robot arm. Unit: [degree] */
+    std::array<double, kSerialJointDoF> q_a2 = {};
+
+    /** Joint positions of the external axes shared by both arms. Unit: [degree] for rotary joints
+     * or [m] for linear joints
      * @note If the number of external axes \f$ n_e < kMaxExtAxes \f$, set the first \f$ n_e \f$
      * elements and leave the rest 0. Leave the whole array empty if there's no external axis. */
     std::array<double, kMaxExtAxes> q_e = {};
@@ -480,7 +572,7 @@ struct JPos
  * conversion is automatically done when exchanging "COORD" data type with the robot via functions
  * like Robot::ExecutePrimitive(), Robot::SetGlobalVariables(), Robot::global_variables(), etc.
  */
-struct Coord
+struct RDK_API Coord
 {
     /** Default constructor */
     Coord() = default;
@@ -490,18 +582,18 @@ struct Coord
      * @param[in] position Sets struct member [position].
      * @param[in] orientation Sets struct member [orientation].
      * @param[in] ref_frame Sets struct member [ref_frame].
-     * @param[in] ref_q_m Sets struct member [ref_q_m]. Leave empty to use default values.
+     * @param[in] ref_q_a Sets struct member [ref_q_a]. Leave empty to use default values.
      * @param[in] ref_q_e Sets struct member [ref_q_e]. Leave empty if there's no external axis.
      */
     Coord(const std::array<double, kCartDoF / 2>& position,
         const std::array<double, kCartDoF / 2>& orientation,
         const std::array<std::string, 2>& ref_frame,
-        const std::array<double, kSerialJointDoF>& ref_q_m = {},
+        const std::array<double, kSerialJointDoF>& ref_q_a = {},
         const std::array<double, kMaxExtAxes>& ref_q_e = {})
     : position(position)
     , orientation(orientation)
     , ref_frame(ref_frame)
-    , ref_q_m(ref_q_m)
+    , ref_q_a(ref_q_a)
     , ref_q_e(ref_q_e)
     {
     }
@@ -521,17 +613,149 @@ struct Coord
      */
     std::array<std::string, 2> ref_frame = {};
 
-    /** Reference joint positions of the robot manipulator. Only effective on robots with redundant
+    /** Reference joint positions of the robot arm. Only effective on robots with redundant
      * degrees of freedom. Unit: [degree]
      * @note Leave empty to use default values. However, this array cannot be empty if [ref_q_e] has
      * values */
-    std::array<double, kSerialJointDoF> ref_q_m = {};
+    std::array<double, kSerialJointDoF> ref_q_a = {};
 
-    /** Reference joint positions (linear or angular) of the external axes. Only effective on
-     * robots with redundant degrees of freedom and external axes. Unit: [m] or [degree]
+    /** Reference joint positions of the external axes. Only effective on robots with redundant
+     * degrees of freedom and external axes. Unit: [degree] for rotary joints or [m] for linear
+     * joints
      * @note If the number of external axes \f$ n_e < kMaxExtAxes \f$, set the first \f$ n_e \f$
      * elements and leave the rest 0. Leave the whole array empty if there's no external axis. */
     std::array<double, kMaxExtAxes> ref_q_e = {};
+
+    /** String representation of all data in the struct, separated by space */
+    std::string str() const;
+};
+
+/**
+ * @struct DCoord
+ * @brief Data structure representing the customized data type "DCOORD" in Flexiv Elements, which is
+ * the dual-arm version of "COORD". Each arm holds an independent Coord, so the two arms can be
+ * commanded to targets expressed in different reference frames.
+ * @note Only applicable to dual-arm robots.
+ * @warning Here [m] is used as the unit of length, whereas [mm] is used in Flexiv Elements. The
+ * conversion is automatically done when exchanging "DCOORD" data type with the robot via functions
+ * like Robot::ExecutePrimitive(), Robot::SetGlobalVariables(), Robot::global_variables(), etc.
+ */
+struct RDK_API DCoord
+{
+    /** Default constructor */
+    DCoord() = default;
+
+    /**
+     * @brief Custom constructor.
+     * @param[in] arm1 Sets struct member [arm1].
+     * @param[in] arm2 Sets struct member [arm2].
+     */
+    DCoord(const Coord& arm1, const Coord& arm2)
+    : arm1(arm1)
+    , arm2(arm2)
+    {
+    }
+
+    /** Target coordinate of the 1st robot arm */
+    Coord arm1 = {};
+
+    /** Target coordinate of the 2nd robot arm */
+    Coord arm2 = {};
+
+    /** String representation of all data in the struct, separated by space */
+    std::string str() const;
+};
+
+/**
+ * @struct OCoord
+ * @brief Data structure representing the customized data type "OCOORD" in Flexiv Elements. Unlike
+ * DCoord which specifies one target per arm, OCoord specifies the pose of the object that is
+ * co-manipulated by both arms, plus the reference joint positions of both arms. Used by
+ * collaborative dual-arm primitives such as "CollabMoveL".
+ * @note Only applicable to dual-arm robots.
+ * @warning Here [m] is used as the unit of length, whereas [mm] is used in Flexiv Elements. The
+ * conversion is automatically done when exchanging "OCOORD" data type with the robot via functions
+ * like Robot::ExecutePrimitive(), Robot::SetGlobalVariables(), Robot::global_variables(), etc.
+ */
+struct RDK_API OCoord
+{
+    /** Default constructor */
+    OCoord() = default;
+
+    /**
+     * @brief Custom constructor.
+     * @param[in] position Sets struct member [position].
+     * @param[in] orientation Sets struct member [orientation].
+     * @param[in] ref_frame Sets struct member [ref_frame].
+     * @param[in] ref_q Sets struct member [ref_q]. Leave empty to use default values.
+     */
+    OCoord(const std::array<double, kCartDoF / 2>& position,
+        const std::array<double, kCartDoF / 2>& orientation,
+        const std::array<std::string, 2>& ref_frame, const DJPos& ref_q = {})
+    : position(position)
+    , orientation(orientation)
+    , ref_frame(ref_frame)
+    , ref_q(ref_q)
+    {
+    }
+
+    /** Position of the object in [ref_frame]. Unit: [m] */
+    std::array<double, kCartDoF / 2> position = {};
+
+    /** Orientation of the object in terms of Euler angles in [ref_frame]. Unit: [degree] */
+    std::array<double, kCartDoF / 2> orientation = {};
+
+    /** Name of the reference frame "root::branch" represented as {"root", "branch"}.
+     *  Refer to Flexiv Elements for available options. Some common ones are:
+     * - World origin: {"WORLD", "WORLD_ORIGIN"}
+     * - Current pose: {"TRAJ", "START"}
+     * - A work coordinate: {"WORK", "WorkCoord0"}
+     * - A global variable: {"GVAR", "MyCoord0"}
+     */
+    std::array<std::string, 2> ref_frame = {};
+
+    /** Reference joint positions of both robot arms and the shared external axes. Only
+     * effective on robots with redundant degrees of freedom.
+     * @note Leave empty to use default values. */
+    DJPos ref_q = {};
+
+    /** String representation of all data in the struct, separated by space */
+    std::string str() const;
+};
+
+/**
+ * @struct Pose
+ * @brief Data structure representing the data type "POSE" in Flexiv Elements: a position and an
+ * orientation, without the reference frame and reference joint positions of a Coord.
+ * @note Not to be confused with the poses of kPoseSize elements, e.g. RobotStates::tcp_pose,
+ * whose orientation is a quaternion.
+ * @warning Here [m] is used as the unit of length, whereas [mm] is used in Flexiv Elements. The
+ * conversion is automatically done when exchanging "POSE" data type with the robot via functions
+ * like Robot::ExecutePrimitive(), GlobalVars::Update(), GlobalVars::values(), etc.
+ */
+struct RDK_API Pose
+{
+    /** Default constructor */
+    Pose() = default;
+
+    /**
+     * @brief Custom constructor.
+     * @param[in] position Sets struct member [position].
+     * @param[in] orientation Sets struct member [orientation].
+     */
+    Pose(const std::array<double, kCartDoF / 2>& position,
+        const std::array<double, kCartDoF / 2>& orientation)
+    : position(position)
+    , orientation(orientation)
+    {
+    }
+
+    /** Position. Unit: [m] */
+    std::array<double, kCartDoF / 2> position = {};
+
+    /** Orientation in terms of Euler angles ZYX in [x, y, z] order, the same as Coord::orientation.
+     * Unit: [degree] */
+    std::array<double, kCartDoF / 2> orientation = {};
 
     /** String representation of all data in the struct, separated by space */
     std::string str() const;
@@ -549,10 +773,46 @@ enum class SyncMotionMode
     POSITIONER = 3, ///< sync with positioner
 };
 
-/** Alias of the variant that holds all possible types of data exchanged with Flexiv robots */
-using FlexivDataTypes = std::variant<int, double, std::string, rdk::JPos, rdk::Coord,
-    std::vector<int>, std::vector<double>, std::vector<std::string>, std::vector<rdk::JPos>,
-    std::vector<rdk::Coord>>;
+/**
+ * @brief Alias of the variant that holds all possible types of data exchanged with Flexiv robots.
+ * Each alternative corresponds to a data type of Flexiv Elements:
+ * - int: "INT"
+ * - bool: "BOOL"
+ * - double: "DOUBLE"
+ * - std::string: "STRING" and the other text-based types
+ * - rdk::JPos, rdk::Coord, rdk::DJPos, rdk::DCoord, rdk::OCoord, rdk::Pose: "JPOS", "COORD",
+ *   "DJPOS", "DCOORD", "OCOORD", "POSE"
+ * - std::array<int, N>: "VEC_2i", "VEC_3i", "VEC_6i"
+ * - std::array<double, N>: "VEC_2d", "VEC_3d", "VEC_4d", "VEC_6d", "VEC_7d"
+ * - std::vector of any of the above: the "ARRAY_" version of that type
+ * @note Writing a value to an existing global variable or primitive input parameter keeps its
+ * data type on the robot, which converts the value to that type. The plain numeric types (int,
+ * bool, double, the std::array types, rdk::Pose, and their std::vector versions) can stand in for
+ * each other, as long as the numbers fill whole elements of a "POSE" or "VEC_*" type and are 1 or
+ * 0 for a "BOOL", e.g. a std::vector<double> with 3 elements can update a "VEC_3d" variable, which
+ * then still reads back as std::array<double, 3>, and int 1 can update a "BOOL" variable, which
+ * then reads back as true. For a global variable, the robot rejects numbers that do not fill whole
+ * elements, or are not 1 or 0 for a "BOOL". It does not check a primitive input parameter.
+ * @note A string literal converts to std::string and true/false to bool. A standard library that
+ * would convert a string literal to bool instead fails the static_assert below.
+ */
+using FlexivDataTypes = std::variant<int, bool, double, std::string, rdk::JPos, rdk::Coord,
+    rdk::DJPos, rdk::DCoord, rdk::OCoord, std::vector<int>, std::vector<bool>, std::vector<double>,
+    std::vector<std::string>, std::vector<rdk::JPos>, std::vector<rdk::Coord>,
+    std::vector<rdk::DJPos>, std::vector<rdk::DCoord>, std::vector<rdk::OCoord>, rdk::Pose,
+    std::array<int, 2>, std::array<int, 3>, std::array<int, 6>, std::array<double, 2>,
+    std::array<double, 3>, std::array<double, 4>, std::array<double, 6>, std::array<double, 7>,
+    std::vector<rdk::Pose>, std::vector<std::array<int, 2>>, std::vector<std::array<int, 3>>,
+    std::vector<std::array<int, 6>>, std::vector<std::array<double, 2>>,
+    std::vector<std::array<double, 3>>, std::vector<std::array<double, 4>>,
+    std::vector<std::array<double, 6>>, std::vector<std::array<double, 7>>>;
+
+// The converting constructor of std::variant is noexcept exactly when the alternative it picks is
+// nothrow constructible from the argument. That holds for bool but not for std::string, so this
+// fails with a standard library that predates P0608R3 and would turn a string literal into bool
+static_assert(!std::is_nothrow_constructible_v<FlexivDataTypes, const char*>,
+    "This standard library converts a string literal to the bool alternative of "
+    "flexiv::rdk::FlexivDataTypes instead of std::string, use a newer compiler");
 
 /**
  * @struct PrimitiveArgs
@@ -576,7 +836,7 @@ struct PrimitiveArgs
     /** Name of the primitive to execute. For example, "Home", "MoveL", "ZeroFTSensor", etc. */
     std::string pt_name = {};
 
-    /** Input parameter names and values of this primitive. Use int 1 and 0 to represent booleans.
+    /** Input parameter names and values of this primitive. Use bool for "BOOL" parameters.
      * E.g. {{"target", rdk::Coord({0.65, -0.3, 0.2}, {180, 0, 180}, {"WORLD", "WORLD_ORIGIN"})},
      * {"vel", 0.6}, {"zoneRadius", "Z50"}}.
      * @warning The primitive input parameters may not use SI units, please refer to the Flexiv
@@ -593,7 +853,9 @@ struct PrimitiveArgs
      * positioner. Once configured, the motion of the TCP will be automatically adjusted in
      * accordance with the movement of the selected arm or positioner.
      * @note Only certain primitives support this feature, this setting will be ignored if this
-     * primitive does not support it. */
+     * primitive does not support it. However, selecting a target the robot does not have, e.g.
+     * ARM2_TCP on a single-arm robot or POSITIONER without a positioner, is rejected for any
+     * primitive. */
     SyncMotionMode sync_motion_mode = SyncMotionMode::DISABLE;
 };
 
@@ -607,17 +869,26 @@ struct PrimitiveStates
     /** Name of the currently running primitive */
     std::string pt_name = {};
 
-    /** Names and corresponding values of this primitive's states. Booleans are represented by int 1
-     * and 0. For example:
-     * {{"reachedTarget", 1}, {"timePeriod", 5.6}, {"forceOffset", {0.1, 0.2, -1.3}}}.
+    /** Names and corresponding values of this primitive's states, in the data type the robot
+     * holds, see rdk::FlexivDataTypes. For example:
+     * {{"reachedTarget", true}, {"timePeriod", 5.6}, {"forceOffset", {0.1, 0.2, -1.3}}}.
+     * @note "BOOL" states such as "reachedTarget" are bool, use std::get<bool>() or
+     * utility::PrimitiveStateTrue() to read them.
      */
     std::map<std::string, FlexivDataTypes> names_and_values = {};
+
+    /** Number of times the currently running primitive has been executed since the robot booted.
+     * The robot increments this count at the moment it starts executing the primitive, so a change
+     * of the {pt_name, exe_count} pair marks the start of a newly commanded primitive, even when
+     * the same primitive is commanded repeatedly. For a primitive running inside a plan, the count
+     * is since the plan was started */
+    int exe_count = {};
 };
 
 /**
  * @struct RtJointTorqueCmd
  * @brief Commands data for real-time joint torque control.
- * @see Robot::StreamJointTorque().
+ * @see Robot::ExecuteRtCmd().
  */
 struct RtJointTorqueCmd
 {
@@ -634,10 +905,13 @@ struct RtJointTorqueCmd
     {
     }
 
-    /** Target joint torques: \f$ \tau_d \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [Nm] \f$ */
+    /** Target joint torques: \f$ \tau_d \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [Nm] \f$ for
+     * rotary joints or \f$ [N] \f$ for linear joints */
     std::vector<double> tau_d = {};
 
-    /** Enable/disable robot gravity compensation */
+    /** Enable/disable gravity compensation of the joints of this joint group. The other joint
+     * groups keep their own setting. Disabling it also drops the compensation of Coriolis and
+     * centrifugal effects */
     bool enable_gravity_comp = true;
 
     /** Enable/disable soft limits to keep the joints from moving outside allowed position range,
@@ -653,8 +927,8 @@ struct RtJointTorqueCmd
 
 /**
  * @struct RtJointPositionCmd
- * @brief Commands data for real-time joint position control.
- * @see Robot::StreamJointPosition().
+ * @brief Commands data for real-time joint position and impedance control.
+ * @see Robot::ExecuteRtCmd().
  */
 struct RtJointPositionCmd
 {
@@ -670,22 +944,23 @@ struct RtJointPositionCmd
     {
     }
 
-    /** Target joint positions: \f$ q_d \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad] \f$ */
+    /** Target joint positions: \f$ q_d \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad] \f$ for
+     * rotary joints or \f$ [m] \f$ for linear joints */
     std::vector<double> q_d = {};
 
-    /** Target joint velocities: \f$ \dot{q}_d \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad/s]
-     * \f$ */
+    /** Target joint velocities: \f$ \dot{q}_d \in \mathbb{R}^{n \times 1} \f$.
+     * Unit: \f$ [rad/s] \f$ for rotary joints or \f$ [m/s] \f$ for linear joints */
     std::vector<double> dq_d = {};
 
-    /** Target joint accelerations: \f$ \ddot{q}_d \in \mathbb{R}^{n \times 1} \f$. Unit: \f$
-     * [rad/s^2] \f$ */
+    /** Target joint accelerations: \f$ \ddot{q}_d \in \mathbb{R}^{n \times 1} \f$.
+     * Unit: \f$ [rad/s^2] \f$ for rotary joints or \f$ [m/s^2] \f$ for linear joints */
     std::vector<double> ddq_d = {};
 };
 
 /**
  * @struct NrtJointPositionCmd
  * @brief Commands data for non-real-time joint position control.
- * @see Robot::SendJointPosition().
+ * @see Robot::ExecuteNrtCmd().
  */
 struct NrtJointPositionCmd
 {
@@ -702,27 +977,29 @@ struct NrtJointPositionCmd
     {
     }
 
-    /** Target joint positions: \f$ q_d \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad] \f$ */
+    /** Target joint positions: \f$ q_d \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad] \f$ for
+     * rotary joints or \f$ [m] \f$ for linear joints */
     std::vector<double> q_d = {};
 
     /** Target joint velocities: \f$ \dot{q}_d \in \mathbb{R}^{n \times 1} \f$. Each joint will
-     * maintain this amount of velocity when it reaches the target position. Unit: \f$ [rad/s] \f$
-     */
+     * maintain this amount of velocity when it reaches the target position.
+     * Unit: \f$ [rad/s] \f$ for rotary joints or \f$ [m/s] \f$ for linear joints */
     std::vector<double> dq_d = {};
 
     /** Maximum joint velocities for the planned trajectory: \f$ \dot{q}_{max} \in \mathbb{R}^{n
-     * \times 1} \f$. Unit: \f$ [rad/s] \f$ */
+     * \times 1} \f$. Unit: \f$ [rad/s] \f$ for rotary joints or \f$ [m/s] \f$ for linear joints */
     std::vector<double> dq_max = {};
 
     /** Maximum joint accelerations for the planned trajectory: \f$ \ddot{q}_{max} \in \mathbb{R}^{n
-     * \times 1} \f$. Unit: \f$ [rad/s^2] \f$ */
+     * \times 1} \f$.
+     * Unit: \f$ [rad/s^2] \f$ for rotary joints or \f$ [m/s^2] \f$ for linear joints */
     std::vector<double> ddq_max = {};
 };
 
 /**
  * @struct RtCartesianCmd
  * @brief Commands data for real-time Cartesian motion-force control.
- * @see Robot::StreamCartesianMotionForce().
+ * @see Robot::ExecuteRtCmd().
  */
 struct RtCartesianCmd
 {
@@ -746,11 +1023,16 @@ struct RtCartesianCmd
      * quaternion: \f$ [x, y, z, q_w, q_x, q_y, q_z]^T \f$. Unit: \f$ [m]:[] \f$ */
     std::array<double, kPoseSize> pose_d = {};
 
-    /** Target TCP wrench in the force control reference frame (configured by
-     * SetForceControlFrame()): \f$ ^{O}F_d \in \mathbb{R}^{6 \times 1} \f$. The robot will track
-     * the target wrench using an explicit force controller. Consists of \f$ \mathbb{R}^{3 \times 1}
-     * \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment: \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T
-     * \f$. Unit: \f$ [N]:[Nm] \f$ */
+    /** Target TCP wrench along the axes of the force control frame (configured by
+     * Robot::SetForceControlFrame()): \f$ ^{ctrl}F_d \in \mathbb{R}^{6 \times 1} \f$. The robot
+     * tracks it along the force-controlled axes (configured by Robot::SetForceControlAxis()) using
+     * an explicit force controller, and ignores it along the motion-controlled axes. Consists of
+     * \f$ \mathbb{R}^{3 \times 1} \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment:
+     * \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T \f$. Unit: \f$ [N]:[Nm] \f$
+     * @warning Same as Flexiv Elements, the target wrench is expressed as wrench sensed at TCP
+     * instead of wrench exerted by TCP. E.g. commanding f_z = +5 N will make the end-effector move
+     * towards -Z direction of the force control frame, so that upon contact, the sensed force will
+     * be +5 N. */
     std::array<double, kCartDoF> wrench_d = {};
 
     /** Target TCP twist in world frame: \f$ ^{O}\dot{x}_d \in \mathbb{R}^{6 \times 1} \f$.
@@ -771,7 +1053,7 @@ struct RtCartesianCmd
 /**
  * @struct NrtCartesianCmd
  * @brief Commands data for non-real-time Cartesian motion-force control.
- * @see Robot::SendCartesianMotionForce().
+ * @see Robot::ExecuteNrtCmd().
  */
 struct NrtCartesianCmd
 {
@@ -798,11 +1080,16 @@ struct NrtCartesianCmd
      * quaternion: \f$ [x, y, z, q_w, q_x, q_y, q_z]^T \f$. Unit: \f$ [m]:[] \f$ */
     std::array<double, kPoseSize> pose_d = {};
 
-    /** Target TCP wrench in the force control reference frame (configured by
-     * SetForceControlFrame()): \f$ ^{O}F_d \in \mathbb{R}^{6 \times 1} \f$. The robot will track
-     * the target wrench using an explicit force controller. Consists of \f$ \mathbb{R}^{3 \times 1}
-     * \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment: \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T
-     * \f$. Unit: \f$ [N]:[Nm] \f$ */
+    /** Target TCP wrench along the axes of the force control frame (configured by
+     * Robot::SetForceControlFrame()): \f$ ^{ctrl}F_d \in \mathbb{R}^{6 \times 1} \f$. The robot
+     * tracks it along the force-controlled axes (configured by Robot::SetForceControlAxis()) using
+     * an explicit force controller, and ignores it along the motion-controlled axes. Consists of
+     * \f$ \mathbb{R}^{3 \times 1} \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment:
+     * \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T \f$. Unit: \f$ [N]:[Nm] \f$
+     * @warning Same as Flexiv Elements, the target wrench is expressed as wrench sensed at TCP
+     * instead of wrench exerted by TCP. E.g. commanding f_z = +5 N will make the end-effector move
+     * towards -Z direction of the force control frame, so that upon contact, the sensed force will
+     * be +5 N. */
     std::array<double, kCartDoF> wrench_d = {};
 
     /** Target TCP twist in world frame: \f$ ^{O}\dot{x}_d \in \mathbb{R}^{6 \times 1} \f$.
@@ -830,25 +1117,18 @@ struct NrtCartesianCmd
 };
 
 /**
- * @struct NrtCartesianMultiWaypointCmd
- * @brief Commands data for non-real-time Cartesian multi-waypoint motion-force control.
- * @see Robot::SendCartesianMotionForceMultiWaypoint().
+ * @brief Real-time commands of one joint group. The type of commands must be one the joint group
+ * takes in the control mode of the robot.
+ * @see Robot::ExecuteRtCmd().
  */
-struct NrtCartesianMultiWaypointCmd
-{
-    /** Default constructor */
-    NrtCartesianMultiWaypointCmd() = default;
+using RtCmd = std::variant<RtJointTorqueCmd, RtJointPositionCmd, RtCartesianCmd>;
 
-    /** Custom constructor */
-    NrtCartesianMultiWaypointCmd(const std::vector<NrtCartesianCmd>& waypoints)
-    : waypoints(waypoints)
-    {
-    }
-
-    /** Sequence of Cartesian waypoints to execute. Each waypoint uses the same data layout as
-     * NrtCartesianCmd. */
-    std::vector<NrtCartesianCmd> waypoints = {};
-};
+/**
+ * @brief Non-real-time commands of one joint group. The type of commands must be one the joint
+ * group takes in the control mode of the robot.
+ * @see Robot::ExecuteNrtCmd().
+ */
+using NrtCmd = std::variant<NrtJointPositionCmd, NrtCartesianCmd>;
 
 /**
  * @brief Operator overloading to out stream all members of RobotEvent in JSON format.
@@ -857,7 +1137,7 @@ struct NrtCartesianMultiWaypointCmd
  * @return Updated ostream instance.
  * @note The event timestamp is converted to local timezone when printed.
  */
-std::ostream& operator<<(std::ostream& ostream, const RobotEvent& robot_event);
+RDK_API std::ostream& operator<<(std::ostream& ostream, const RobotEvent& robot_event);
 
 /**
  * @brief Operator overloading to out stream all members of RobotInfo in JSON format.
@@ -865,7 +1145,7 @@ std::ostream& operator<<(std::ostream& ostream, const RobotEvent& robot_event);
  * @param[in] robot_info RobotInfo data structure to out stream.
  * @return Updated ostream instance.
  */
-std::ostream& operator<<(std::ostream& ostream, const RobotInfo& robot_info);
+RDK_API std::ostream& operator<<(std::ostream& ostream, const RobotInfo& robot_info);
 
 /**
  * @brief Operator overloading to out stream all members of RobotStates in JSON format.
@@ -873,7 +1153,7 @@ std::ostream& operator<<(std::ostream& ostream, const RobotInfo& robot_info);
  * @param[in] robot_states RobotStates data structure to out stream.
  * @return Updated ostream instance.
  */
-std::ostream& operator<<(std::ostream& ostream, const RobotStates& robot_states);
+RDK_API std::ostream& operator<<(std::ostream& ostream, const RobotStates& robot_states);
 
 /**
  * @brief Operator overloading to out stream all members of RobotActions in JSON format.
@@ -881,7 +1161,7 @@ std::ostream& operator<<(std::ostream& ostream, const RobotStates& robot_states)
  * @param[in] robot_actions RobotActions data structure to out stream.
  * @return Updated ostream instance.
  */
-std::ostream& operator<<(std::ostream& ostream, const RobotActions& robot_actions);
+RDK_API std::ostream& operator<<(std::ostream& ostream, const RobotActions& robot_actions);
 
 /**
  * @brief Operator overloading to out stream all members of PlanInfo in JSON format.
@@ -889,7 +1169,7 @@ std::ostream& operator<<(std::ostream& ostream, const RobotActions& robot_action
  * @param[in] plan_info PlanInfo data structure to out stream.
  * @return Updated ostream instance.
  */
-std::ostream& operator<<(std::ostream& ostream, const PlanInfo& plan_info);
+RDK_API std::ostream& operator<<(std::ostream& ostream, const PlanInfo& plan_info);
 
 } /* namespace flexiv::rdk */
 

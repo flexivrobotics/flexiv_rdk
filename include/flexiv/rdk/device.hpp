@@ -17,14 +17,18 @@ using DeviceParamDataTypes
 /**
  * @class Device
  * @brief Interface to control the peripheral device(s) connected to the robot.
+ * @note Thread safety: all functions of this class are thread-safe and can be called concurrently
+ * from multiple threads.
  */
-class Device
+class RDK_API Device
 {
 public:
     /**
-     * @brief [Non-blocking] Instantiate the device control interface.
+     * @brief [Blocking] Instantiate the device control interface.
      * @param[in] robot Reference to the instance of flexiv::rdk::Robot.
      * @throw std::runtime_error if the initialization sequence failed.
+     * @note This constructor blocks until the list of devices is received from the connected
+     * robot. list() and exist() reflect the devices at that moment.
      */
     Device(const Robot& robot);
     virtual ~Device();
@@ -46,6 +50,7 @@ public:
      * @brief [Blocking] Whether the specified device is enabled.
      * @param[in] name Name of the device to check.
      * @return True if the specified device is enabled.
+     * @throw std::invalid_argument if the specified device does not exist.
      * @throw std::runtime_error if failed to get a reply from the connected robot.
      * @note This function blocks until a reply is received.
      */
@@ -55,6 +60,7 @@ public:
      * @brief [Blocking] Whether the specified device is connected.
      * @param[in] name Name of the device to check.
      * @return True if the specified device is connected.
+     * @throw std::invalid_argument if the specified device does not exist.
      * @throw std::runtime_error if failed to get a reply from the connected robot.
      * @note This function blocks until a reply is received.
      */
@@ -98,14 +104,16 @@ public:
      * sure the command name(s) are valid and can be accepted by the specified device.
      * @throw std::invalid_argument if the specified device does not exist.
      * @throw std::logic_error if the specified device is not enabled yet.
-     * @throw std::runtime_error if failed to deliver the request to the connected robot.
+     * @throw std::runtime_error if failed to deliver the request to the connected robot, or if the
+     * robot rejected it because a command is not one the device takes, or its value is not of the
+     * data type or within the limits of that command. In that case none of the commands is sent.
      * @note This function blocks until the request is successfully delivered.
      */
     void Command(const std::string& name,
         const std::map<std::string, std::variant<bool, int, double>>& commands);
 
 private:
-    class Impl;
+    class RDK_HIDDEN Impl;
     std::unique_ptr<Impl> pimpl_;
 };
 

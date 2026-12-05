@@ -10,7 +10,6 @@
 #include <flexiv/rdk/robot.hpp>
 #include <flexiv/rdk/scheduler.hpp>
 #include <flexiv/rdk/utility.hpp>
-#include <spdlog/spdlog.h>
 
 #include <iostream>
 #include <cmath>
@@ -76,16 +75,22 @@ void PeriodicTask(rdk::Robot& robot,
                 "PeriodicTask: Fault occurred on the connected robot, exiting ...");
         }
 
+        // Monitor timeliness of the real-time commands. The RT streaming functions only log a
+        // warning when commands arrive late and do not throw, so the application must poll this
+        if (robot.reached_timeliness_failure_limit()) {
+            throw std::runtime_error("PeriodicTask: Timeliness failure limit reached, exiting ...");
+        }
+
         // Set Fz according to reference frame to achieve a "pressing down" behavior
         double Fz = 0.0;
         if (force_ctrl_frame == rdk::CoordType::WORLD) {
             Fz = kPressingForce;
-        } else if (force_ctrl_frame == rdk::CoordType::TCP) {
+        } else if (force_ctrl_frame == rdk::CoordType::TCP_ONLINE) {
             Fz = -kPressingForce;
         }
         std::array<double, rdk::kCartDoF> target_wrench = {0.0, 0.0, Fz, 0.0, 0.0, 0.0};
 
-        std::map<rdk::JointGroup, rdk::RtCartesianCmd> rt_cmds;
+        std::map<rdk::JointGroup, rdk::RtCmd> rt_cmds;
         for (const auto& [group, init_pose] : all_init_pose) {
             auto target_pose = init_pose;
 
@@ -102,13 +107,13 @@ void PeriodicTask(rdk::Robot& robot,
         }
 
         // Command target pose and target wrench
-        robot.StreamCartesianMotionForce(rt_cmds);
+        robot.ExecuteRtCmd(rt_cmds);
 
         // Increment loop counter
         loop_counter++;
 
     } catch (const std::exception& e) {
-        spdlog::error(e.what());
+        std::cerr << "[error] " << e.what() << std::endl;
         g_stop_sched = true;
     }
 }
@@ -126,28 +131,29 @@ int main(int argc, char* argv[])
     std::string robot_sn = argv[1];
 
     // Print description
-    spdlog::info(
-        ">>> Tutorial description <<<\nThis tutorial runs real-time Cartesian-space unified "
-        "motion-force control. The Z axis of the chosen reference frame will be activated for "
-        "explicit force control, while the rest axes in the same reference frame will stay motion "
-        "controlled.\n");
+    std::cout << ">>> Tutorial description <<<\nThis tutorial runs real-time Cartesian-space "
+                 "unified motion-force control. The Z axis of the chosen reference frame will be "
+                 "activated for explicit force control, while the rest axes in the same reference "
+                 "frame will stay motion controlled.\n"
+              << std::endl;
 
     // The reference frame used for force control, see Robot::SetForceControlFrame()
     auto force_ctrl_frame = rdk::CoordType::WORLD;
     if (rdk::utility::ProgramArgsExist(argc, argv, "--TCP")) {
-        spdlog::info("Reference frame used for force control: robot TCP frame");
-        force_ctrl_frame = rdk::CoordType::TCP;
+        std::cout << "Reference frame used for force control: robot TCP frame" << std::endl;
+        force_ctrl_frame = rdk::CoordType::TCP_ONLINE;
     } else {
-        spdlog::info("Reference frame used for force control: robot world frame");
+        std::cout << "Reference frame used for force control: robot world frame" << std::endl;
     }
 
     // Whether to enable polish motion
     bool enable_polish = false;
     if (rdk::utility::ProgramArgsExist(argc, argv, "--polish")) {
-        spdlog::info("Robot will run a polish motion along XY plane in robot world frame");
+        std::cout << "Robot will run a polish motion along XY plane in robot world frame"
+                  << std::endl;
         enable_polish = true;
     } else {
-        spdlog::info("Robot will hold its motion in all non-force-controlled axes");
+        std::cout << "Robot will hold its motion in all non-force-controlled axes" << std::endl;
     }
 
     try {
@@ -158,27 +164,28 @@ int main(int argc, char* argv[])
 
         // Clear fault on the connected robot if any
         if (robot.fault()) {
-            spdlog::warn("Fault occurred on the connected robot, trying to clear ...");
+            std::cerr << "[warn] Fault occurred on the connected robot, trying to clear ..."
+                      << std::endl;
             // Try to clear the fault
             if (!robot.ClearFault()) {
-                spdlog::error("Fault cannot be cleared, exiting ...");
+                std::cerr << "[error] Fault cannot be cleared, exiting ..." << std::endl;
                 return 1;
             }
-            spdlog::info("Fault on the connected robot is cleared");
+            std::cout << "Fault on the connected robot is cleared" << std::endl;
         }
 
         // Servo on the robot, make sure the E-stop is released
-        spdlog::info("Servo on the robot ...");
+        std::cout << "Servo on the robot ..." << std::endl;
         robot.ServoOn();
 
         // Wait for the robot to become operational
         while (!robot.operational()) {
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }
-        spdlog::info("Robot is now operational");
+        std::cout << "Robot is now operational" << std::endl;
 
         // Move robot to home pose
-        spdlog::info("Moving to home pose");
+        std::cout << "Moving to home pose" << std::endl;
         robot.Home();
 
         // Zero Force-torque Sensor
@@ -199,29 +206,31 @@ int main(int argc, char* argv[])
 
         // WARNING: during the process, the robot must not contact anything, otherwise the result
         // will be inaccurate and affect following operations
-        spdlog::warn(
-            "Zeroing force/torque sensors, make sure nothing is in contact with the robot");
+        std::cerr
+            << "[warn] Zeroing force/torque sensors, make sure nothing is in contact with the robot"
+            << std::endl;
 
         // Wait for primitive to finish
         while (!rdk::utility::PrimitiveStateTrueForGroups(robot.primitive_states(), "terminated")) {
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }
-        spdlog::info("Sensor zeroing complete");
+        std::cout << "Sensor zeroing complete" << std::endl;
 
         // Search for Contact
         // =========================================================================================
         // NOTE: there are several ways to do contact search, such as using primitives, or real-time
         // and non-real-time direct motion controls, etc. Here we use non-real-time direct Cartesian
         // control for example.
-        spdlog::info("Searching for contact ...");
+        std::cout << "Searching for contact ..." << std::endl;
 
         // Set initial poses to current TCP poses
         std::map<rdk::JointGroup, std::array<double, rdk::kPoseSize>> all_init_pose;
         const auto robot_states = robot.states();
         for (const auto& [group, _] : single_arm_groups) {
             all_init_pose[group] = robot_states.at(group).tcp_pose;
-            spdlog::info("[{}] Initial TCP pose [position 3x1, rotation (quaternion) 4x1]: {}",
-                rdk::kJointGroupNames.at(group), rdk::utility::Arr2Str(all_init_pose.at(group)));
+            std::cout << "[" << rdk::JointGroupNames().at(group)
+                      << "] Initial TCP pose [position 3x1, rotation (quaternion) 4x1]: "
+                      << rdk::utility::Arr2Str(all_init_pose.at(group)) << std::endl;
         }
 
         // Use non-real-time mode to make the robot go to a set point with its own motion generator
@@ -233,7 +242,7 @@ int main(int argc, char* argv[])
         }
 
         // Set target point along -Z direction and expect contact to happen during the travel
-        std::map<rdk::JointGroup, rdk::NrtCartesianCmd> nrt_cmds;
+        std::map<rdk::JointGroup, rdk::NrtCmd> nrt_cmds;
         for (const auto& [group, init_pose] : all_init_pose) {
             auto target_pose = init_pose;
             target_pose[2] -= kSearchDistance;
@@ -242,7 +251,7 @@ int main(int argc, char* argv[])
 
         // Send target point to robot to start searching for contact and limit the velocity. Keep
         // target wrench 0 at this stage since we are not doing force control yet
-        robot.SendCartesianMotionForce(nrt_cmds);
+        robot.ExecuteNrtCmd(nrt_cmds);
 
         // Use a while loop to poll robot states and check if a contact is made
         bool is_contacted = false;
@@ -255,8 +264,8 @@ int main(int argc, char* argv[])
                 // Contact is considered to be made if sensed TCP force exceeds the threshold
                 if (ext_force.norm() > kPressingForce) {
                     is_contacted = true;
-                    spdlog::info(
-                        "[{}] Contact detected at robot TCP", rdk::kJointGroupNames.at(group));
+                    std::cout << "[" << rdk::JointGroupNames().at(group)
+                              << "] Contact detected at robot TCP" << std::endl;
                     break;
                 }
             }
@@ -275,20 +284,21 @@ int main(int argc, char* argv[])
             robot.SetForceControlFrame(group, force_ctrl_frame);
         }
 
+        // Uncomment the following line to enable passive force control, otherwise active force
+        // control is used by default. Must be set before any axis is force controlled. See function
+        // doc for more details
+        /*
+        for (const auto& [group, _] : single_arm_groups) {
+            robot.SetPassiveForceControl(group, true);
+        }
+        */
+
         // Set which Cartesian axis(s) to activate for force control. See function doc for more
         // details. Here we only active Z axis
         for (const auto& [group, _] : single_arm_groups) {
             robot.SetForceControlAxis(
                 group, std::array<bool, rdk::kCartDoF> {false, false, true, false, false, false});
         }
-
-        // Uncomment the following line to enable passive force control, otherwise active force
-        // control is used by default. See function doc for more details
-        /*
-        for (const auto& [group, _] : single_arm_groups) {
-            robot.SetPassiveForceControl(group, true);
-        }
-        */
 
         // NOTE: motion control always uses robot world frame, while force control can use
         // either world or TCP frame as reference frame
@@ -327,7 +337,7 @@ int main(int argc, char* argv[])
         scheduler.Stop();
 
     } catch (const std::exception& e) {
-        spdlog::error(e.what());
+        std::cerr << "[error] " << e.what() << std::endl;
         return 1;
     }
 

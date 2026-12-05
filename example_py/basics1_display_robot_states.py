@@ -12,7 +12,7 @@ __author__ = "Flexiv"
 import time
 import argparse
 import threading
-import spdlog  # pip install spdlog
+import logging
 import flexivrdk  # pip install flexivrdk
 
 
@@ -31,7 +31,7 @@ def print_robot_states(robot, logger, stop_event):
 
         # Print all robot states in JSON format using the built-in __str__ overloading
         for group, states in robot.states().items():
-            logger.info(f"[{flexivrdk.kJointGroupNames[group]}] robot states:")
+            logger.info(f"[{flexivrdk.JointGroupNames()[group]}] robot states:")
             # fmt: off
             print("{")
             print(f"timestamp: [{states.timestamp[0]}, {states.timestamp[1]}]")
@@ -57,7 +57,7 @@ def print_robot_states(robot, logger, stop_event):
 
         # Print all robot actions in JSON format using the built-in __str__ overloading
         for group, actions in robot.actions().items():
-            logger.info(f"[{flexivrdk.kJointGroupNames[group]}] robot actions:")
+            logger.info(f"[{flexivrdk.JointGroupNames()[group]}] robot actions:")
             # fmt: off
             print("{")
             print(f"timestamp: [{actions.timestamp[0]}, {actions.timestamp[1]}]")
@@ -93,7 +93,8 @@ def main():
     args = argparser.parse_args()
 
     # Define alias
-    logger = spdlog.ConsoleLogger("Example")
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+    logger = logging.getLogger("Example")
     # Print description
     logger.info(
         ">>> Tutorial description <<<\nThis tutorial does the very first thing: check connection "
@@ -108,7 +109,7 @@ def main():
 
         # Clear fault on the connected robot if any
         if robot.fault():
-            logger.warn("Fault occurred on the connected robot, trying to clear ...")
+            logger.warning("Fault occurred on the connected robot, trying to clear ...")
             # Try to clear the fault
             if not robot.ClearFault():
                 logger.error("Fault cannot be cleared, exiting ...")

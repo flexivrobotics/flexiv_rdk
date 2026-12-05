@@ -12,7 +12,7 @@ import time
 import sys
 import argparse
 import threading
-import spdlog  # pip install spdlog
+import logging
 import flexivrdk  # pip install flexivrdk
 
 
@@ -26,7 +26,7 @@ def print_gripper_states(gripper, logger, stop_event):
         logger.info("Current gripper states:")
         gripper_states = gripper.states()
         for group, states in gripper_states.items():
-            print(f"[{flexivrdk.kJointGroupNames[group]}]")
+            print(f"[{flexivrdk.JointGroupNames()[group]}]")
             print(f"width: {round(states.width, 2)}")
             print(f"force: {round(states.force, 2)}")
             print(f"is_moving: {states.is_moving}")
@@ -57,7 +57,8 @@ def main():
     args = argparser.parse_args()
 
     # Define alias
-    logger = spdlog.ConsoleLogger("Example")
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+    logger = logging.getLogger("Example")
     mode = flexivrdk.Mode
 
     # Print description
@@ -74,7 +75,7 @@ def main():
 
         # Clear fault on the connected robot if any
         if robot.fault():
-            logger.warn("Fault occurred on the connected robot, trying to clear ...")
+            logger.warning("Fault occurred on the connected robot, trying to clear ...")
             # Try to clear the fault
             if not robot.ClearFault():
                 logger.error("Fault cannot be cleared, exiting ...")
@@ -118,7 +119,7 @@ def main():
         logger.info("Gripper params:")
         gripper_params = gripper.params()
         for group, params in gripper_params.items():
-            print(f"[{flexivrdk.kJointGroupNames[group]}]")
+            print(f"[{flexivrdk.JointGroupNames()[group]}]")
             print(f"name: {params.name}")
             print(f"min_width: {round(params.min_width, 2)}")
             print(f"max_width: {round(params.max_width, 2)}")
@@ -168,17 +169,23 @@ def main():
         # Position control
         logger.info("Closing gripper")
         for group, params in gripper_params.items():
-            gripper.Move(group, params.min_width, params.max_vel, 0.25 * params.max_force)
+            gripper.Move(
+                group, params.min_width, params.max_vel, 0.25 * params.max_force
+            )
         time.sleep(2)
         logger.info("Opening gripper")
         for group, params in gripper_params.items():
-            gripper.Move(group, params.max_width, params.max_vel, 0.25 * params.max_force)
+            gripper.Move(
+                group, params.max_width, params.max_vel, 0.25 * params.max_force
+            )
         time.sleep(2)
 
         # Stop
         logger.info("Closing gripper")
         for group, params in gripper_params.items():
-            gripper.Move(group, params.min_width, params.max_vel, 0.25 * params.max_force)
+            gripper.Move(
+                group, params.min_width, params.max_vel, 0.25 * params.max_force
+            )
         time.sleep(0.5)
         logger.info("Stopping gripper")
         for group in gripper_params:
@@ -186,11 +193,15 @@ def main():
         time.sleep(2)
         logger.info("Closing gripper")
         for group, params in gripper_params.items():
-            gripper.Move(group, params.min_width, params.max_vel, 0.25 * params.max_force)
+            gripper.Move(
+                group, params.min_width, params.max_vel, 0.25 * params.max_force
+            )
         time.sleep(2)
         logger.info("Opening gripper")
         for group, params in gripper_params.items():
-            gripper.Move(group, params.max_width, params.max_vel, 0.25 * params.max_force)
+            gripper.Move(
+                group, params.max_width, params.max_vel, 0.25 * params.max_force
+            )
         time.sleep(0.5)
         logger.info("Stopping gripper")
         for group in gripper_params:

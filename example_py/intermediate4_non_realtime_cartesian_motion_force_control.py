@@ -13,7 +13,7 @@ __author__ = "Flexiv"
 import time
 import math
 import argparse
-import spdlog  # pip install spdlog
+import logging
 import numpy as np  # pip install numpy
 import flexivrdk  # pip install flexivrdk
 import utility
@@ -70,7 +70,8 @@ def main():
     assert frequency >= 1 and frequency <= 100, "Invalid <frequency> input"
 
     # Define alias
-    logger = spdlog.ConsoleLogger("Example")
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+    logger = logging.getLogger("Example")
     mode = flexivrdk.Mode
 
     # Print description
@@ -81,11 +82,11 @@ def main():
         "controlled.\n"
     )
 
-    # The reference frame to use, see Robot::SendCartesianMotionForce() for more details
+    # The reference frame to use, see Robot::SetForceControlFrame() for more details
     force_ctrl_frame = flexivrdk.CoordType.WORLD
     if args.TCP:
         logger.info("Reference frame used for force control: robot TCP frame")
-        force_ctrl_frame = flexivrdk.CoordType.TCP
+        force_ctrl_frame = flexivrdk.CoordType.TCP_ONLINE
     else:
         logger.info("Reference frame used for force control: robot world frame")
 
@@ -105,7 +106,7 @@ def main():
 
         # Clear fault on the connected robot if any
         if robot.fault():
-            logger.warn("Fault occurred on the connected robot, trying to clear ...")
+            logger.warning("Fault occurred on the connected robot, trying to clear ...")
             # Try to clear the fault
             if not robot.ClearFault():
                 logger.error("Fault cannot be cleared, exiting ...")
@@ -144,7 +145,7 @@ def main():
 
         # WARNING: during the process, the robot must not contact anything, otherwise the result
         # will be inaccurate and affect following operations
-        logger.warn(
+        logger.warning(
             "Zeroing force/torque sensors, make sure nothing is in contact with the robot"
         )
 
@@ -167,7 +168,7 @@ def main():
         for group in single_arm_groups:
             all_init_pose[group] = robot.states()[group].tcp_pose.copy()
             logger.info(
-                f"[{flexivrdk.kJointGroupNames[group]}] Initial TCP pose [position 3x1, rotation (quaternion) 4x1]: {all_init_pose[group]}"
+                f"[{flexivrdk.JointGroupNames()[group]}] Initial TCP pose [position 3x1, rotation (quaternion) 4x1]: {all_init_pose[group]}"
             )
 
         # Use non-real-time mode to make the robot go to a set point with its own motion generator
@@ -188,7 +189,7 @@ def main():
 
         # Send target point to robot to start searching for contact and limit the velocity. Keep
         # target wrench 0 at this stage since we are not doing force control yet
-        robot.SendCartesianMotionForce(cmds)
+        robot.ExecuteNrtCmd(cmds)
 
         # Use a while loop to poll robot states and check if a contact is made
         is_contacted = False
@@ -201,7 +202,7 @@ def main():
                 if np.linalg.norm(ext_force) > PRESSING_FORCE:
                     is_contacted = True
                     logger.info(
-                        f"[{flexivrdk.kJointGroupNames[group]}] Contact detected at robot TCP"
+                        f"[{flexivrdk.JointGroupNames()[group]}] Contact detected at robot TCP"
                     )
                     break
 
@@ -218,15 +219,16 @@ def main():
         for group in single_arm_groups:
             robot.SetForceControlFrame(group, force_ctrl_frame)
 
+        # Uncomment the following line to enable passive force control, otherwise active force
+        # control is used by default. Must be set before any axis is force controlled. See function
+        # doc for more details
+        # for group in single_arm_groups:
+        #     robot.SetPassiveForceControl(group, True)
+
         # Set which Cartesian axis(s) to activate for force control. See function doc for more
         # details. Here we only active Z axis
         for group in single_arm_groups:
             robot.SetForceControlAxis(group, [False, False, True, False, False, False])
-
-        # Uncomment the following line to enable passive force control, otherwise active force
-        # control is used by default. See function doc for more details
-        # for group in single_arm_groups:
-        #     robot.SetPassiveForceControl(group, True)
 
         # NOTE: motion control always uses robot world frame, while force control can use
         # either world or TCP frame as reference frame
@@ -244,7 +246,7 @@ def main():
         for group in single_arm_groups:
             all_init_pose[group] = robot.states()[group].tcp_pose.copy()
             logger.info(
-                f"[{flexivrdk.kJointGroupNames[group]}] Initial TCP pose [position 3x1, rotation (quaternion) 4x1]: {all_init_pose[group]}"
+                f"[{flexivrdk.JointGroupNames()[group]}] Initial TCP pose [position 3x1, rotation (quaternion) 4x1]: {all_init_pose[group]}"
             )
 
         # Periodic Task
@@ -271,7 +273,7 @@ def main():
             Fz = 0.0
             if force_ctrl_frame == flexivrdk.CoordType.WORLD:
                 Fz = PRESSING_FORCE
-            elif force_ctrl_frame == flexivrdk.CoordType.TCP:
+            elif force_ctrl_frame == flexivrdk.CoordType.TCP_ONLINE:
                 Fz = -PRESSING_FORCE
             target_wrench = [0.0, 0.0, Fz, 0.0, 0.0, 0.0]
 
@@ -285,7 +287,7 @@ def main():
 
                 cmds[group] = flexivrdk.NrtCartesianCmd(target_pose, target_wrench)
 
-            robot.SendCartesianMotionForce(cmds)
+            robot.ExecuteNrtCmd(cmds)
 
             # Increment loop counter
             loop_counter += 1

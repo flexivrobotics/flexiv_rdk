@@ -9,7 +9,7 @@ __copyright__ = "Copyright (C) 2016-2026 Flexiv Ltd. All Rights Reserved."
 __author__ = "Flexiv"
 
 import argparse
-import spdlog  # pip install spdlog
+import logging
 import flexivrdk  # pip install flexivrdk
 
 
@@ -25,7 +25,8 @@ def main():
     args = argparser.parse_args()
 
     # Define alias
-    logger = spdlog.ConsoleLogger("Example")
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+    logger = logging.getLogger("Example")
     mode = flexivrdk.Mode
 
     # Print description
@@ -41,7 +42,7 @@ def main():
 
         # Clear fault on the connected robot if any
         if robot.fault():
-            logger.warn("Fault occurred on the connected robot, trying to clear ...")
+            logger.warning("Fault occurred on the connected robot, trying to clear ...")
             # Try to clear the fault
             if not robot.ClearFault():
                 logger.error("Fault cannot be cleared, exiting ...")
@@ -58,22 +59,25 @@ def main():
 
         logger.info("Robot is now operational")
 
+        # Instantiate global variables interface
+        global_vars = flexivrdk.GlobalVars(robot)
+
         # Get existing global variables
         # =========================================================================================
-        global_vars = robot.global_variables()
-        if not global_vars:
-            logger.warn("No global variables available")
+        values = global_vars.values()
+        if not values:
+            logger.warning("No global variables available")
             return 1
         else:
             logger.info("Existing global variables and their original values:")
-            for key, value in global_vars.items():
+            for key, value in values.items():
                 print(f"{key}: {value}")
 
         # Set global variables
         # =========================================================================================
         # WARNING: These specified global variables need to be created first using Flexiv Elements
         logger.info("Setting new values to existing global variables")
-        robot.SetGlobalVariables(
+        global_vars.Update(
             {
                 "test_bool": 1,
                 "test_int": 100,
@@ -108,13 +112,13 @@ def main():
 
         # Get updated global variables
         # =========================================================================================
-        global_vars = robot.global_variables()
-        if not global_vars:
-            logger.warn("No global variables available")
+        values = global_vars.values()
+        if not values:
+            logger.warning("No global variables available")
             return 1
         else:
             logger.info("Updated global variables:")
-            for key, value in global_vars.items():
+            for key, value in values.items():
                 print(f"{key}: {value}")
 
         logger.info("Program finished")

@@ -34,7 +34,7 @@ __author__ = "Flexiv"
 
 import argparse
 import time
-import spdlog  # pip install spdlog
+import logging
 import flexivrdk  # pip install flexivrdk
 import utility
 
@@ -83,7 +83,7 @@ def wait_primitive_transition(robot, transition_keys_by_group, dt=0.2, timeout_s
         if time.time() - t0 > timeout_s:
             raise TimeoutError(
                 "Timed out waiting for primitive transition states: "
-                f"{ {flexivrdk.kJointGroupNames[g]: k for g, k in transition_keys_by_group.items()} }"
+                f"{ {flexivrdk.JointGroupNames()[g]: k for g, k in transition_keys_by_group.items()} }"
             )
         time.sleep(dt)
 
@@ -122,7 +122,7 @@ def prepare_robot(robot_sn, logger):
     robot = flexivrdk.Robot(robot_sn)
 
     if robot.fault():
-        logger.warn("Fault detected on connected robot, trying to clear")
+        logger.warning("Fault detected on connected robot, trying to clear")
         if not robot.ClearFault():
             raise RuntimeError("Failed to clear robot fault")
         logger.info("Fault cleared")
@@ -147,7 +147,7 @@ def current_euler_zyx_deg(robot, group):
     if group not in all_states:
         raise ValueError(
             f"Requested joint group has no available robot state: "
-            f"{flexivrdk.kJointGroupNames[group]}"
+            f"{flexivrdk.JointGroupNames()[group]}"
         )
 
     pose = all_states[group].tcp_pose
@@ -167,7 +167,8 @@ def main():
     )
     args = parser.parse_args()
 
-    logger = spdlog.ConsoleLogger("AgentReference")
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+    logger = logging.getLogger("AgentReference")
 
     try:
         robot = prepare_robot(args.robot_sn, logger)
@@ -183,7 +184,7 @@ def main():
         # Use this primitive's documented default transition condition.
         # The robot must not be in contact with anything during zeroing.
         logger.info("Step 2: ZeroFTSensor")
-        logger.warn("Zeroing F/T sensors - ensure nothing contacts the robot")
+        logger.warning("Zeroing F/T sensors - ensure nothing contacts the robot")
         exec_prim(
             robot,
             {
@@ -246,16 +247,16 @@ def main():
                 [live_euler[0] + 40.0, live_euler[1] - 20.0, live_euler[2] + 20.0]
             )
             logger.info(
-                f"Step 4 [{flexivrdk.kJointGroupNames[group]}] live Euler ZYX (deg): {live_euler}"
+                f"Step 4 [{flexivrdk.JointGroupNames()[group]}] live Euler ZYX (deg): {live_euler}"
             )
             logger.info(
-                f"Step 4 [{flexivrdk.kJointGroupNames[group]}] waypoint1 Euler ZYX (deg): {wp1_euler}"
+                f"Step 4 [{flexivrdk.JointGroupNames()[group]}] waypoint1 Euler ZYX (deg): {wp1_euler}"
             )
             logger.info(
-                f"Step 4 [{flexivrdk.kJointGroupNames[group]}] waypoint2 Euler ZYX (deg): {wp2_euler}"
+                f"Step 4 [{flexivrdk.JointGroupNames()[group]}] waypoint2 Euler ZYX (deg): {wp2_euler}"
             )
             logger.info(
-                f"Step 4 [{flexivrdk.kJointGroupNames[group]}] target Euler ZYX (deg): {target_euler}"
+                f"Step 4 [{flexivrdk.JointGroupNames()[group]}] target Euler ZYX (deg): {target_euler}"
             )
 
             step4_primitive_args_by_group[group] = flexivrdk.PrimitiveArgs(

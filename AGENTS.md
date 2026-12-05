@@ -1,4 +1,4 @@
-# llms.txt - Guidance for generating Flexiv robot control code in this repository
+# AGENTS.md - Guidance for generating Flexiv robot control code in this repository
 
 Scope: This file captures repository-specific, API-accurate knowledge for LLMs that generate Python control scripts using `flexivrdk`.
 
@@ -22,7 +22,7 @@ Use these sources for API behavior details and argument meaning when in doubt.
 - Typical imports:
   - `import argparse`
   - `import time`
-  - `import spdlog`
+  - `import logging`
   - `import flexivrdk`
 - Typical flow:
   1. Parse `robot_sn` argument.
@@ -52,7 +52,7 @@ Use these sources for API behavior details and argument meaning when in doubt.
   - `all_states = robot.primitive_states()`
   - `robot.primitive_states()` only contains joint groups that are currently running primitives
   - check the documented state key(s) from `state.names_and_values` for each target joint group
-  - primitive-state booleans are typically read back as integer `1` or `0`
+  - primitive-state booleans are read back as `bool` (`True`/`False`), the same as global variables of type `BOOL`
   - `time.sleep(0.1-1.0)` in the loop
 
 ### 2.1) RDK v2.x Joint-Group API Rule
@@ -118,10 +118,14 @@ Generation rule:
 ## 6) Safety and Robustness Defaults
 - Always include fault clear path before enabling.
 - Always wait for operational state before switching mode or sending primitives.
-- Use try/except and log exceptions with `spdlog`.
+- Use try/except and log exceptions with the stdlib `logging` module.
 - Avoid busy-spin loops; include `time.sleep(...)` in polling loops.
 - Prefer timeout-backed wait helpers over unbounded polling loops when generating new scripts.
 - Keep command sequence deterministic and human-readable.
+- Numeric inputs are validated: NaN and Inf values are rejected with `std::invalid_argument` in C++, raised as `ValueError` in Python. The exception is where the API docs define infinity as meaningful, e.g. `SetMaxContactWrench(...)` with infinite values disables the max contact wrench regulation of those axes. Never use NaN as an "unset" marker.
+- Real-time (RT) streaming functions only log a warning when commands arrive late and do not throw. C++ RT loops must poll `robot.reached_timeliness_failure_limit()` (next to the `robot.fault()` check) and stop when it returns true.
+- `Safety(robot)` reads the safety settings (`default_limits()`, `current_limits()`, `safety_inputs()`) without a password; use it when nothing is changed. Changing a safety setting needs `Safety(robot, password)`, where the password is the password of an administrator account on the robot, verified by the robot. Never hardcode it; read it from user input or the environment. Never retry a rejected password in a loop: after 5 incorrect passwords in a row the robot rejects every password, the correct one included, for a while, and the error message says for how long.
+- The robot stays operational in reduced state, see `robot.reduced()`. It returns true as soon as the robot starts switching from normal to reduced state, 0.3 s before the robot enforces the reduced safety limits, which `Safety(robot).current_limits()` lists for joints, TCP, power and momentum (the `*_reduced` fields; infinity where the robot does not enforce a limit). Motion primitives such as `MoveJ`, `MoveL` and `MovePTP` slow down to the reduced joint and TCP velocity limits by themselves. In the joint and Cartesian control modes, real-time and non-real-time alike, the robot follows the commands as they are and faults if they still exceed the reduced limits once the switch is done: as soon as `robot.reduced()` returns true, slow these commands down to within the reduced limits in less than 0.3 s.
 
 ## 7) Output Style for Generated Scripts
 - Prefer one self-contained runnable script per task.
@@ -142,7 +146,7 @@ Generation rule:
 ```python
 import argparse
 import time
-import spdlog
+import logging
 import flexivrdk
 import utility
 
@@ -174,12 +178,13 @@ def main():
     parser.add_argument("robot_sn")
     args = parser.parse_args()
 
-    logger = spdlog.ConsoleLogger("LLMGenerated")
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+    logger = logging.getLogger("LLMGenerated")
     try:
         robot = flexivrdk.Robot(args.robot_sn)
 
         if robot.fault():
-            logger.warn("Fault detected, clearing")
+            logger.warning("Fault detected, clearing")
             if not robot.ClearFault():
                 raise RuntimeError("Cannot clear fault")
 

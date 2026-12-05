@@ -11,7 +11,7 @@ __author__ = "Flexiv"
 
 import time
 import argparse
-import spdlog  # pip install spdlog
+import logging
 import flexivrdk  # pip install flexivrdk
 
 
@@ -27,7 +27,8 @@ def main():
     args = argparser.parse_args()
 
     # Define alias
-    logger = spdlog.ConsoleLogger("Example")
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+    logger = logging.getLogger("Example")
     mode = flexivrdk.Mode
 
     # Print description
@@ -45,7 +46,7 @@ def main():
 
         # Clear fault on the connected robot if any
         if robot.fault():
-            logger.warn("Fault occurred on the connected robot, trying to clear ...")
+            logger.warning("Fault occurred on the connected robot, trying to clear ...")
             # Try to clear the fault
             if not robot.ClearFault():
                 logger.error("Fault cannot be cleared, exiting ...")
@@ -109,7 +110,7 @@ def main():
             pose_to_check = robot_states[group].tcp_pose.copy()
             pose_to_check[0] += 0.1
             logger.info(
-                f"[{flexivrdk.kJointGroupNames[group]}] Checking IK feasibility of Cartesian pose {pose_to_check}"
+                f"[{flexivrdk.JointGroupNames()[group]}] Checking IK feasibility of Cartesian pose {pose_to_check}"
             )
             ik_params = flexivrdk.IKParams()
             ik_params.cartesian_pose = pose_to_check
@@ -121,7 +122,7 @@ def main():
         result = model.SolveConstrainedIK(ik_params_by_group)
         logger.info(f"IK result success = {result.success}")
         for group, q in result.solved_q.items():
-            logger.info(f"[{flexivrdk.kJointGroupNames[group]}] solved_q = {q}")
+            logger.info(f"[{flexivrdk.JointGroupNames()[group]}] solved_q = {q}")
 
     except Exception as e:
         logger.error(str(e))

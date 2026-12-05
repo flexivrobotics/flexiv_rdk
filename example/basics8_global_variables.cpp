@@ -6,8 +6,8 @@
  */
 
 #include <flexiv/rdk/robot.hpp>
+#include <flexiv/rdk/global_vars.hpp>
 #include <flexiv/rdk/utility.hpp>
-#include <spdlog/spdlog.h>
 
 #include <iostream>
 #include <thread>
@@ -38,8 +38,9 @@ int main(int argc, char* argv[])
     std::string robot_sn = argv[1];
 
     // Print description
-    spdlog::info(
-        ">>> Tutorial description <<<\nThis tutorial shows how to get and set global variables.\n");
+    std::cout << ">>> Tutorial description <<<\nThis tutorial shows how to get and set global "
+                 "variables.\n"
+              << std::endl;
 
     try {
         // RDK Initialization
@@ -49,34 +50,38 @@ int main(int argc, char* argv[])
 
         // Clear fault on the connected robot if any
         if (robot.fault()) {
-            spdlog::warn("Fault occurred on the connected robot, trying to clear ...");
+            std::cerr << "[warn] Fault occurred on the connected robot, trying to clear ..."
+                      << std::endl;
             // Try to clear the fault
             if (!robot.ClearFault()) {
-                spdlog::error("Fault cannot be cleared, exiting ...");
+                std::cerr << "[error] Fault cannot be cleared, exiting ..." << std::endl;
                 return 1;
             }
-            spdlog::info("Fault on the connected robot is cleared");
+            std::cout << "Fault on the connected robot is cleared" << std::endl;
         }
 
         // Servo on the robot, make sure the E-stop is released
-        spdlog::info("Servo on the robot ...");
+        std::cout << "Servo on the robot ..." << std::endl;
         robot.ServoOn();
 
         // Wait for the robot to become operational
         while (!robot.operational()) {
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }
-        spdlog::info("Robot is now operational");
+        std::cout << "Robot is now operational" << std::endl;
+
+        // Instantiate global variables interface
+        rdk::GlobalVars global_vars(robot);
 
         // Get existing global variables
         // =========================================================================================
-        auto global_vars = robot.global_variables();
-        if (global_vars.empty()) {
-            spdlog::warn("No global variables available");
+        auto values = global_vars.values();
+        if (values.empty()) {
+            std::cerr << "[warn] No global variables available" << std::endl;
             return 1;
         } else {
-            spdlog::info("Existing global variables and their original values:");
-            for (const auto& var : global_vars) {
+            std::cout << "Existing global variables and their original values:" << std::endl;
+            for (const auto& var : values) {
                 std::cout << var.first << ": " << rdk::utility::FlexivTypes2Str(var.second)
                           << std::endl;
             }
@@ -85,8 +90,8 @@ int main(int argc, char* argv[])
         // Set global variables
         // =========================================================================================
         ///@warning These specified global variables need to be created first using Flexiv Elements
-        spdlog::info("Setting new values to existing global variables");
-        robot.SetGlobalVariables({
+        std::cout << "Setting new values to existing global variables" << std::endl;
+        global_vars.Update({
             {"test_bool", 1},
             {"test_int", 100},
             {"test_double", 100.123},
@@ -106,22 +111,22 @@ int main(int argc, char* argv[])
 
         // Get updated global variables
         // =========================================================================================
-        global_vars = robot.global_variables();
-        if (global_vars.empty()) {
-            spdlog::warn("No global variables available");
+        values = global_vars.values();
+        if (values.empty()) {
+            std::cerr << "[warn] No global variables available" << std::endl;
             return 1;
         } else {
-            spdlog::info("Updated global variables:");
-            for (const auto& var : global_vars) {
+            std::cout << "Updated global variables:" << std::endl;
+            for (const auto& var : values) {
                 std::cout << var.first << ": " << rdk::utility::FlexivTypes2Str(var.second)
                           << std::endl;
             }
         }
 
-        spdlog::info("Program finished");
+        std::cout << "Program finished" << std::endl;
 
     } catch (const std::exception& e) {
-        spdlog::error(e.what());
+        std::cerr << "[error] " << e.what() << std::endl;
         return 1;
     }
 

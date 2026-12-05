@@ -14,8 +14,10 @@ namespace flexiv::rdk {
  * @class WorkCoord
  * @brief Interface to manage work coordinates of the robot. All updates take effect immediately
  * without a power cycle. However, the robot must be in IDLE mode when applying changes.
+ * @note Thread safety: all functions of this class are thread-safe and can be called concurrently
+ * from multiple threads.
  */
-class WorkCoord
+class RDK_API WorkCoord
 {
 public:
     /**
@@ -49,6 +51,7 @@ public:
      * @return Pose of the work coordinate in world frame: \f$ ^{O}T_{work} \in \mathbb{R}^{7 \times
      * 1} \f$. Consists of \f$ \mathbb{R}^{3 \times 1} \f$ position and \f$ \mathbb{R}^{4 \times 1}
      * \f$ quaternion: \f$ [x, y, z, q_w, q_x, q_y, q_z]^T \f$. Unit: \f$ [m]:[] \f$.
+     * @throw std::invalid_argument if the specified work coordinate does not exist.
      * @throw std::runtime_error if failed to get a reply from the connected robot.
      * @note This function blocks until a reply is received.
      */
@@ -61,7 +64,9 @@ public:
      * \mathbb{R}^{7 \times 1} \f$. Consists of \f$ \mathbb{R}^{3 \times 1} \f$ position and \f$
      * \mathbb{R}^{4 \times 1} \f$ quaternion: \f$ [x, y, z, q_w, q_x, q_y, q_z]^T \f$. Unit: \f$
      * [m]:[] \f$.
-     * @throw std::invalid_argument if the specified work coordinate already exists.
+     * @throw std::invalid_argument if the specified work coordinate already exists, or [pose]
+     * contains any NaN, infinite, or out-of-float-range value, or a (close to) zero quaternion. The
+     * quaternion is normalized before being sent.
      * @throw std::logic_error if robot is not in the correct control mode.
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
      * @note Applicable control modes: IDLE.
@@ -76,7 +81,9 @@ public:
      * \in \mathbb{R}^{7 \times 1} \f$. Consists of \f$ \mathbb{R}^{3 \times 1} \f$ position and \f$
      * \mathbb{R}^{4 \times 1} \f$ quaternion: \f$ [x, y, z, q_w, q_x, q_y, q_z]^T \f$. Unit: \f$
      * [m]:[] \f$.
-     * @throw std::invalid_argument if the specified work coordinate does not exist.
+     * @throw std::invalid_argument if the specified work coordinate does not exist, or [pose]
+     * contains any NaN, infinite, or out-of-float-range value, or a (close to) zero quaternion. The
+     * quaternion is normalized before being sent.
      * @throw std::logic_error if robot is not in the correct control mode.
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
      * @note Applicable control modes: IDLE.
@@ -96,7 +103,7 @@ public:
     void Remove(const std::string& name);
 
 private:
-    class Impl;
+    class RDK_HIDDEN Impl;
     std::unique_ptr<Impl> pimpl_;
 };
 

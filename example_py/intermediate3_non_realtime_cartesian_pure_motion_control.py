@@ -12,7 +12,7 @@ __author__ = "Flexiv"
 import time
 import math
 import argparse
-import spdlog  # pip install spdlog
+import logging
 import numpy as np  # pip install numpy
 import flexivrdk  # pip install flexivrdk
 import utility
@@ -63,7 +63,8 @@ def main():
     assert frequency >= 1 and frequency <= 100, "Invalid <frequency> input"
 
     # Define alias
-    logger = spdlog.ConsoleLogger("Example")
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+    logger = logging.getLogger("Example")
     mode = flexivrdk.Mode
 
     # Print description
@@ -92,7 +93,7 @@ def main():
 
         # Clear fault on the connected robot if any
         if robot.fault():
-            logger.warn("Fault occurred on the connected robot, trying to clear ...")
+            logger.warning("Fault occurred on the connected robot, trying to clear ...")
             # Try to clear the fault
             if not robot.ClearFault():
                 logger.error("Fault cannot be cleared, exiting ...")
@@ -131,12 +132,14 @@ def main():
 
         # WARNING: during the process, the robot must not contact anything, otherwise the result
         # will be inaccurate and affect following operations
-        logger.warn(
+        logger.warning(
             "Zeroing force/torque sensors, make sure nothing is in contact with the robot"
         )
 
         # Wait for primitive to finish
-        while not utility.primitive_state_true_for_groups(robot.primitive_states(), "terminated"):
+        while not utility.primitive_state_true_for_groups(
+            robot.primitive_states(), "terminated"
+        ):
             time.sleep(1)
         logger.info("Sensor zeroing complete")
 
@@ -198,7 +201,7 @@ def main():
 
             # Send command. Calling this method with only target pose input results
             # in pure motion control
-            robot.SendCartesianMotionForce(cmds)
+            robot.ExecuteNrtCmd(cmds)
 
             #  Do the following operations in sequence for every 20 seconds
             time_elapsed = loop_counter * period
@@ -214,7 +217,7 @@ def main():
                     new_K = np.multiply(robot.info().K_x_nom[group], 0.5).tolist()
                     robot.SetCartesianImpedance(group, new_K)
                     logger.info(
-                        f"[{flexivrdk.kJointGroupNames[group]}] Cartesian stiffness set to: {new_K}"
+                        f"[{flexivrdk.JointGroupNames()[group]}] Cartesian stiffness set to: {new_K}"
                     )
             # Online change to another reference joint positions at 9 seconds
             elif time_elapsed % 20.0 == 9.0:
@@ -228,7 +231,7 @@ def main():
                     nominal_K = robot.info().K_x_nom[group]
                     robot.SetCartesianImpedance(group, nominal_K)
                     logger.info(
-                        f"[{flexivrdk.kJointGroupNames[group]}] Cartesian stiffness reset to nominal: {nominal_K}"
+                        f"[{flexivrdk.JointGroupNames()[group]}] Cartesian stiffness reset to nominal: {nominal_K}"
                     )
             # Online reset reference joint positions to nominal at 14 seconds
             elif time_elapsed % 20.0 == 14.0:
@@ -262,8 +265,8 @@ def main():
 
                     if collision_detected:
                         robot.Stop()
-                        logger.warn(
-                            f"[{flexivrdk.kJointGroupNames[group]}] Collision detected, stopping robot and exit program ..."
+                        logger.warning(
+                            f"[{flexivrdk.JointGroupNames()[group]}] Collision detected, stopping robot and exit program ..."
                         )
                         return
 

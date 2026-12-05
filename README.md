@@ -12,20 +12,23 @@ Flexiv RDK (Robotic Development Kit), a key component of the Flexiv Robotic Soft
 
 ## LLM Guidance
 
-For AI-assisted code generation in this repository, see [llms.txt](llms.txt).
+For AI-assisted code generation in this repository, see [AGENTS.md](AGENTS.md).
 
 ## Environment Compatibility
 
 | **OS**                | **Platform**    | **C++ compiler kit** | **Python interpreter** |
 | --------------------- | --------------- | -------------------- | ---------------------- |
 | Linux (Ubuntu 22.04+) | x86_64, aarch64 | GCC   v11.4+         | 3.10, 3.12, 3.14       |
-| macOS 12+             | arm64           | Clang v14.0+         | 3.10, 3.12             |
-| Windows 10+           | x86_64          | MSVC  v14.2+         | 3.10, 3.12             |
-| QNX 8.0.3+            | x86_64, aarch64 | QCC   v12.2+         | Not supported          |
+| macOS 14+             | arm64           | Clang v16.0+         | 3.10, 3.12             |
+| Windows 10+           | x86_64          | MSVC  v14.3+         | 3.10, 3.12             |
 
 ## Important Notice
 
 Before trying to run any RDK program, please make sure to carefully go through the [First Time Setup](https://www.flexiv.com/software/rdk/manual/index.html#first-time-setup) chapter in RDK Manual. Otherwise, you might run into blocking issues.
+
+## Security
+
+The communication between RDK and the robot is currently not authenticated or encrypted, so the robot and the computer running RDK must be connected through an isolated network. See [SECURITY.md](SECURITY.md) for deployment guidance, supported versions, and how to report a vulnerability, and [RELEASING.md](RELEASING.md) for how to verify a release.
 
 ## Quick Start - Python
 
@@ -33,7 +36,7 @@ Before trying to run any RDK program, please make sure to carefully go through t
 
 On all supported platforms, the Python package of RDK and its dependencies for a specific Python version can be installed using the `pip` module:
 
-    python3.x -m pip install numpy spdlog flexivrdk
+    python3.x -m pip install numpy flexivrdk
 
 > [!NOTE]
 > Replace `3.x` with a specific Python version.
@@ -87,20 +90,12 @@ For example:
 
 #### Windows
 
-1. Install compiler kit: Download and install Microsoft Visual Studio 2019 (MSVC v14.2) or above. Choose "Desktop development with C++" under the *Workloads* tab during installation. You only need to keep the following components for the selected workload:
+1. Install compiler kit: Download and install Microsoft Visual Studio 2022 (MSVC v14.3) or above. Choose "Desktop development with C++" under the *Workloads* tab during installation. You only need to keep the following components for the selected workload:
    * MSVC ... C++ x64/x86 build tools (Latest)
    * C++ CMake tools for Windows
    * Windows 10 SDK or Windows 11 SDK, depending on your actual Windows version
 2. Install CMake: Download `cmake-3.x.x-windows-x86_64.msi` from [CMake download page](https://cmake.org/download/) and install the msi file. The minimum required version is 3.22.1. **Add CMake to system PATH** when prompted, so that `cmake` and `cmake-gui` command can be used from Command Prompt or a bash emulator.
 3. Install bash emulator: Download and install [Git for Windows](https://git-scm.com/install/windows), which comes with a bash emulator Git Bash. The following steps are to be carried out in this bash emulator.
-
-#### QNX
-
-1. Prepare a host computer with Ubuntu 22.04 or higher.
-2. Download and install [QNX SDP 8.0.3](https://blackberry.qnx.com/en/products/foundation-software/qnx-software-development-platform) to the host computer. You'll need a trial or commercial license.
-3. Install CMake on the host computer using package manager:
-
-       sudo apt install cmake
 
 ### Install the C++ library
 
@@ -110,31 +105,13 @@ The following steps are mostly the same on all supported platforms, with some va
 2. In a new Terminal, run the provided script to compile and install all dependencies to the installation directory chosen in step 1:
 
        cd flexiv_rdk/thirdparty
-
-   On non-QNX:
-
        bash build_and_install_dependencies.sh ~/rdk_install
-
-   On QNX:
-
-       source <qnx-sdp-dir>/qnxsdp-env.sh
-       bash build_and_install_dependencies.sh ~/rdk_install $(nproc) <path-to-qnx-toolchain-file>
-
-   > [!NOTE]
-   > The QNX toolchain files are located under `flexiv_rdk/cmake` directory, with one for x86_64 target and one for aarch64 target.
 
 3. In the same Terminal, configure the `flexiv_rdk` CMake project:
 
        cd flexiv_rdk
        mkdir build && cd build
-
-   On non-QNX:
-
        cmake .. -DCMAKE_INSTALL_PREFIX=~/rdk_install
-
-   On QNX:
-
-       cmake .. -DCMAKE_INSTALL_PREFIX=~/rdk_install -DCMAKE_TOOLCHAIN_FILE=<path-to-qnx-toolchain-file>
 
    > [!NOTE]
    > `-D` followed by `CMAKE_INSTALL_PREFIX` sets the absolute path of the installation directory, which should be the one chosen in step 1.
@@ -150,15 +127,7 @@ After the library is installed as `flexiv_rdk` CMake target, it can be linked fr
 
     cd flexiv_rdk/example
     mkdir build && cd build
-
-On non-QNX:
-
     cmake .. -DCMAKE_PREFIX_PATH=~/rdk_install
-    cmake --build . --config Release -j 4
-
-On QNX:
-
-    cmake .. -DCMAKE_PREFIX_PATH=~/rdk_install -DCMAKE_TOOLCHAIN_FILE=<path-to-qnx-toolchain-file>
     cmake --build . --config Release -j 4
 
 > [!NOTE]
@@ -175,14 +144,14 @@ The steps to run an example C++ program compiled during the previous step vary b
 
 #### Linux and macOS
 
-On UNIX systems, the install location of the dependencies' shared libraries is baked into the executable as an RPATH, so they are found automatically at runtime with no extra setup:
+On UNIX systems, the install location of the RDK shared library is baked into the executable as an RPATH, so it is found automatically at runtime with no extra setup:
 
     cd flexiv_rdk/example/build
     ./<example-name> <robot-sn>
 
 #### Windows - Command Prompt
 
-Windows does not support RPATH, so the install location of the dependencies' shared libraries must be explicitly specified by adding the `bin` folder under the installation directory to `PATH` for the current session, before executing the example programs:
+Windows does not support RPATH, so the RDK DLL must be locatable at runtime by adding the `bin` folder under the installation directory to `PATH` for the current session, before executing the example programs:
 
     cd flexiv_rdk\example\build
     set PATH=%USERPROFILE%\rdk_install\bin;%PATH%
