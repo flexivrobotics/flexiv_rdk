@@ -36,7 +36,9 @@ function(flexiv_verify_release_signature)
 
     find_program(GPG_EXECUTABLE NAMES gpg gpg2)
     if(NOT GPG_EXECUTABLE)
-        message(FATAL_ERROR "Release signature verification is enabled, but gpg was not found")
+        message(FATAL_ERROR "Release signature verification is enabled, but gpg was not found. "
+                            "Install GnuPG, or configure with -DFLEXIV_RDK_VERIFY_SIGNATURE=OFF to "
+                            "check the library against the checked-in lib/*.sha256 only.")
     endif()
 
     # Use a throwaway keyring holding only the release key, so no key in the user's own keyring can

@@ -43,10 +43,11 @@ else()
   message(FATAL_ERROR "${CMAKE_SYSTEM_NAME} is currently not supported.")
 endif()
 
-# Additionally verify the downloaded prebuilt library against the release's GPG-signed checksum
-# list (SHA256SUMS + SHA256SUMS.asc), using the release signing key committed in this repository.
-# Requires gpg. See SECURITY.md and RELEASING.md.
-option(FLEXIV_RDK_VERIFY_SIGNATURE "Verify the GPG signature of the downloaded release assets" OFF)
+# Also verify the downloaded prebuilt library against the release's GPG-signed checksum list
+# (SHA256SUMS + SHA256SUMS.asc), using the release signing key committed in this repository.
+# Requires gpg. Set to OFF only where gpg is not available: the library is then checked against the
+# checked-in lib/*.sha256 alone. See SECURITY.md and RELEASING.md.
+option(FLEXIV_RDK_VERIFY_SIGNATURE "Verify the GPG signature of the downloaded release assets" ON)
 # Public key and fingerprint of the Flexiv RDK release signing key.
 set(FLEXIV_RDK_RELEASE_KEY_FILE ${CMAKE_CURRENT_SOURCE_DIR}/cmake/flexiv_release_key.asc)
 set(FLEXIV_RDK_RELEASE_KEY_FINGERPRINT "22E4F4B0C4FD48BCB2C45023D263875A7A675616")

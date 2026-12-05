@@ -76,9 +76,9 @@ The steps use `v2.2` as an example. Replace it with the version being released.
    The script refuses to run if `RDK_RELEASE_SIGNING_KEY` is not set, and checks the signature it
    just made. If a library is rebuilt after this step, repeat steps 2 to 4.
 
-5. **Check the signed download.** In a new build directory, run
-   `cmake .. -DFLEXIV_RDK_VERIFY_SIGNATURE=ON`. It must report that the signature and the library
-   were verified (see [Automatic verification at build time](#automatic-verification-at-build-time)).
+5. **Check the signed download.** In a new build directory, run `cmake ..`. It must report that
+   the signature and the library were verified (see
+   [Automatic verification at build time](#automatic-verification-at-build-time)).
 
 6. **Write the release notes** into the pre-release:
 
@@ -128,13 +128,15 @@ On macOS, use `shasum -a 256 --check SHA256SUMS` instead of `sha256sum`.
 
 ### Automatic verification at build time
 
-`CMakeLists.txt` always verifies the downloaded library against the checked-in `lib/*.sha256` at
-configure time, and checks it again right before installing it. To additionally verify it against
-the signed `SHA256SUMS` of the same release, configure with:
+`CMakeLists.txt` verifies the downloaded library against the checked-in `lib/*.sha256` at
+configure time, and checks it again right before installing it. It also verifies the library
+against the signed `SHA256SUMS` of the same release: it downloads `SHA256SUMS` and
+`SHA256SUMS.asc`, verifies the signature with only the committed release key (in a temporary
+keyring under the build directory), accepts only a signature by the key with the pinned
+fingerprint, and checks that the downloaded library's SHA-256 is the one listed for its file name.
 
-    cmake .. -DFLEXIV_RDK_VERIFY_SIGNATURE=ON
+The signature check requires `gpg`, and configuration fails if it is not found. Where `gpg` cannot
+be installed, turn the signature check off. The library is then checked against `lib/*.sha256`
+only:
 
-This requires `gpg`. It downloads `SHA256SUMS` and `SHA256SUMS.asc`, verifies the signature with
-only the committed release key (in a temporary keyring under the build directory), accepts only a
-signature by the key with the pinned fingerprint, and checks that the downloaded library's SHA-256
-is the one listed for its file name.
+    cmake .. -DFLEXIV_RDK_VERIFY_SIGNATURE=OFF
