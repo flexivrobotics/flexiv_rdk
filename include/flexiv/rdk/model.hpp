@@ -64,11 +64,13 @@ public:
      * @brief [Non-blocking] Update the configuration (posture) of the locally-stored robot model so
      * that the locally computed functions return results based on the updated configuration.
      * @param[in] positions Current joint positions: \f$ q \in \mathbb{R}^{n \times 1} \f$. Unit:
-     * \f$ [rad] \f$.
+     * \f$ [rad] \f$, or \f$ [m] \f$ for a linear external axis.
      * @param[in] velocities Current joint velocities: \f$ \dot{q} \in \mathbb{R}^{n \times 1}
-     * \f$. Unit: \f$ [rad/s] \f$.
+     * \f$. Unit: \f$ [rad/s] \f$, or \f$ [m/s] \f$ for a linear external axis.
      * @throw std::invalid_argument if size of any input vector does not match robot DoF, or any
      * input vector contains NaN or infinite value.
+     * @note The joints are in the same order as in RobotStates, i.e. the external axes first, if
+     * any. The joint-space results of the dynamics and kinematics functions use this order, too.
      */
     void Update(const std::vector<double>& positions, const std::vector<double>& velocities);
 

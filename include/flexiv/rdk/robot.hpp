@@ -675,6 +675,9 @@ public:
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
      * @note Applicable control modes: RT_JOINT_IMPEDANCE, NRT_JOINT_IMPEDANCE.
      * @note This function blocks until the request is successfully delivered.
+     * @note The values of the external axes, if any, are not used, but still checked: their
+     * RobotInfo::K_q_nom is infinite, so any stiffness that is not negative or NaN is accepted for
+     * them, infinity included, and [Z_q] must be within its valid range.
      * @warning Changing damping ratio [Z_q] to a non-nominal value may lead to performance and
      * stability issues, please use with caution.
      * @warning [K_q] and [Z_q] are reset to their nominal values every time the robot enters an
