@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:6ea675ef-5324-50ae-a7bf-b899a16f2ecc",
+  "serialNumber": "urn:uuid:9b22d7d9-d15d-53ff-b924-36cbf7dc898f",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-10-12T18:53:28Z",
+    "timestamp": "2026-12-14T20:06:21Z",
     "tools": {
       "components": [
         {
@@ -18,7 +18,7 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "pkg:github/flexivrobotics/flexiv_rdk@v1.10.0",
+      "bom-ref": "pkg:github/flexivrobotics/flexiv_rdk@v1.10",
       "supplier": {
         "name": "Flexiv",
         "url": [
@@ -26,7 +26,7 @@
         ]
       },
       "name": "flexiv_rdk",
-      "version": "1.10.0",
+      "version": "1.10",
       "description": "Flexiv RDK prebuilt shared library, including Flexiv's own internal libraries. All thirdparty dependencies except Eigen are statically embedded and symbol-hidden.",
       "licenses": [
         {
@@ -35,7 +35,7 @@
           }
         }
       ],
-      "purl": "pkg:github/flexivrobotics/flexiv_rdk@v1.10.0",
+      "purl": "pkg:github/flexivrobotics/flexiv_rdk@v1.10",
       "externalReferences": [
         {
           "type": "vcs",
@@ -47,114 +47,9 @@
   "components": [
     {
       "type": "library",
-      "bom-ref": "pkg:generic/boost@1.83.0?download_url=https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
-      "name": "boost",
-      "version": "1.83.0",
-      "description": "Header-only use by RBDyn.",
-      "scope": "required",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSL-1.0"
-          }
-        }
-      ],
-      "purl": "pkg:generic/boost@1.83.0?download_url=https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
-      "properties": [
-        {
-          "name": "flexiv:role",
-          "value": "embedded"
-        },
-        {
-          "name": "flexiv:install-script",
-          "value": "thirdparty/scripts/install_boost.sh"
-        },
-        {
-          "name": "flexiv:pinned",
-          "value": "true"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "6478edfe2f3305127cffe8caf73ea0176c53769f4bf1585be237eb30798c3b8e"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
-          "hashes": [
-            {
-              "alg": "SHA-256",
-              "content": "6478edfe2f3305127cffe8caf73ea0176c53769f4bf1585be237eb30798c3b8e"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:gitlab/libeigen/eigen@3.4.0",
-      "name": "eigen",
-      "version": "3.4.0",
-      "description": "Header-only linear algebra library used in the public API. Not embedded: the consumer provides it through find_package(Eigen3).",
-      "scope": "required",
-      "licenses": [
-        {
-          "license": {
-            "id": "MPL-2.0"
-          }
-        }
-      ],
-      "purl": "pkg:gitlab/libeigen/eigen@3.4.0",
-      "properties": [
-        {
-          "name": "flexiv:role",
-          "value": "external"
-        },
-        {
-          "name": "flexiv:install-script",
-          "value": "thirdparty/scripts/install_eigen.sh"
-        },
-        {
-          "name": "flexiv:git-commit",
-          "value": "3147391d946bb4b6c68edd901f2add6ac1f31f8c"
-        },
-        {
-          "name": "flexiv:pinned",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://gitlab.com/libeigen/eigen.git"
-        }
-      ],
-      "pedigree": {
-        "commits": [
-          {
-            "uid": "3147391d946bb4b6c68edd901f2add6ac1f31f8c",
-            "url": "https://gitlab.com/libeigen/eigen.git"
-          }
-        ],
-        "patches": [
-          {
-            "type": "unofficial",
-            "diff": {
-              "url": "thirdparty/patches/eigen_qnx802.patch"
-            }
-          }
-        ],
-        "notes": "thirdparty/patches/eigen_qnx802.patch: QNX builds only."
-      }
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:github/eProsima/Fast-CDR@v1.0.29",
+      "bom-ref": "pkg:github/eProsima/Fast-CDR@v2.2.8",
       "name": "Fast-CDR",
-      "version": "v1.0.29",
+      "version": "v2.2.8",
       "scope": "required",
       "licenses": [
         {
@@ -163,7 +58,7 @@
           }
         }
       ],
-      "purl": "pkg:github/eProsima/Fast-CDR@v1.0.29",
+      "purl": "pkg:github/eProsima/Fast-CDR@v2.2.8",
       "properties": [
         {
           "name": "flexiv:role",
@@ -175,7 +70,7 @@
         },
         {
           "name": "flexiv:git-commit",
-          "value": "959ff6cc637c940d3deca3d8398920242120daee"
+          "value": "1bc9c919311ffce555b445560bf7ae062a4e1c72"
         },
         {
           "name": "flexiv:pinned",
@@ -191,7 +86,7 @@
       "pedigree": {
         "commits": [
           {
-            "uid": "959ff6cc637c940d3deca3d8398920242120daee",
+            "uid": "1bc9c919311ffce555b445560bf7ae062a4e1c72",
             "url": "https://github.com/eProsima/Fast-CDR.git"
           }
         ]
@@ -199,9 +94,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:github/eProsima/Fast-DDS-Gen@v2.1.3",
+      "bom-ref": "pkg:github/eProsima/Fast-DDS-Gen@v3.3.3",
       "name": "Fast-DDS-Gen",
-      "version": "v2.1.3",
+      "version": "v3.3.3",
       "description": "IDL code generator. The type support code it generates is compiled into the library, the tool itself is not shipped.",
       "scope": "excluded",
       "licenses": [
@@ -211,7 +106,7 @@
           }
         }
       ],
-      "purl": "pkg:github/eProsima/Fast-DDS-Gen@v2.1.3",
+      "purl": "pkg:github/eProsima/Fast-DDS-Gen@v3.3.3",
       "properties": [
         {
           "name": "flexiv:role",
@@ -223,7 +118,7 @@
         },
         {
           "name": "flexiv:git-commit",
-          "value": "3681a3b47db44f53dd25fc47d39675b6469f9e7a"
+          "value": "a05a5613a631a4a7c1f34ede19c3e0560a019416"
         },
         {
           "name": "flexiv:pinned",
@@ -239,7 +134,7 @@
       "pedigree": {
         "commits": [
           {
-            "uid": "3681a3b47db44f53dd25fc47d39675b6469f9e7a",
+            "uid": "a05a5613a631a4a7c1f34ede19c3e0560a019416",
             "url": "https://github.com/eProsima/Fast-DDS-Gen.git"
           }
         ]
@@ -247,9 +142,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:github/eProsima/Fast-DDS@v2.6.12",
+      "bom-ref": "pkg:github/eProsima/Fast-DDS@v2.14.7",
       "name": "Fast-DDS",
-      "version": "v2.6.12",
+      "version": "v2.14.7",
       "scope": "required",
       "licenses": [
         {
@@ -258,7 +153,7 @@
           }
         }
       ],
-      "purl": "pkg:github/eProsima/Fast-DDS@v2.6.12",
+      "purl": "pkg:github/eProsima/Fast-DDS@v2.14.7",
       "properties": [
         {
           "name": "flexiv:role",
@@ -270,7 +165,7 @@
         },
         {
           "name": "flexiv:git-commit",
-          "value": "ac5c7b9014cd5b2bebf9c4b04dc229ca5a0a4338"
+          "value": "010b908dc3bb2b6f2818d61ac8db462d01b79a1f"
         },
         {
           "name": "flexiv:pinned",
@@ -286,7 +181,7 @@
       "pedigree": {
         "commits": [
           {
-            "uid": "ac5c7b9014cd5b2bebf9c4b04dc229ca5a0a4338",
+            "uid": "010b908dc3bb2b6f2818d61ac8db462d01b79a1f",
             "url": "https://github.com/eProsima/Fast-DDS.git"
           }
         ],
@@ -303,9 +198,9 @@
       "components": [
         {
           "type": "library",
-          "bom-ref": "pkg:github/chriskohlhoff/asio@asio-1-18-1",
+          "bom-ref": "pkg:github/chriskohlhoff/asio@asio-1-34-2",
           "name": "asio",
-          "version": "1.18.1",
+          "version": "1.34.2",
           "description": "Fast-DDS submodule thirdparty/asio, used by its transports (THIRDPARTY_Asio=ON).",
           "scope": "required",
           "licenses": [
@@ -315,7 +210,7 @@
               }
             }
           ],
-          "purl": "pkg:github/chriskohlhoff/asio@asio-1-18-1",
+          "purl": "pkg:github/chriskohlhoff/asio@asio-1-34-2",
           "properties": [
             {
               "name": "flexiv:role",
@@ -323,7 +218,7 @@
             },
             {
               "name": "flexiv:git-commit",
-              "value": "b84e6c16b2ea907dbad94206b7510d85aafc0b42"
+              "value": "ed6aa8a13d51dfc6c00ae453fc9fb7df5d6ea963"
             },
             {
               "name": "flexiv:pinned",
@@ -339,7 +234,7 @@
           "pedigree": {
             "commits": [
               {
-                "uid": "b84e6c16b2ea907dbad94206b7510d85aafc0b42",
+                "uid": "ed6aa8a13d51dfc6c00ae453fc9fb7df5d6ea963",
                 "url": "https://github.com/chriskohlhoff/asio.git"
               }
             ]
@@ -478,9 +373,9 @@
         },
         {
           "type": "library",
-          "bom-ref": "pkg:github/eProsima/Fast-CDR@v1.0.29",
+          "bom-ref": "pkg:github/eProsima/Fast-CDR@v2.2.8",
           "name": "Fast-CDR (Fast-DDS submodule)",
-          "version": "1.0.29",
+          "version": "2.2.8",
           "description": "NOT linked: THIRDPARTY_fastcdr is OFF, the Fast-CDR built by install_Fast-CDR.sh is used.",
           "scope": "excluded",
           "licenses": [
@@ -490,7 +385,7 @@
               }
             }
           ],
-          "purl": "pkg:github/eProsima/Fast-CDR@v1.0.29",
+          "purl": "pkg:github/eProsima/Fast-CDR@v2.2.8",
           "properties": [
             {
               "name": "flexiv:role",
@@ -498,7 +393,7 @@
             },
             {
               "name": "flexiv:git-commit",
-              "value": "959ff6cc637c940d3deca3d8398920242120daee"
+              "value": "1bc9c919311ffce555b445560bf7ae062a4e1c72"
             },
             {
               "name": "flexiv:pinned",
@@ -508,7 +403,7 @@
           "pedigree": {
             "commits": [
               {
-                "uid": "959ff6cc637c940d3deca3d8398920242120daee"
+                "uid": "1bc9c919311ffce555b445560bf7ae062a4e1c72"
               }
             ]
           }
@@ -574,55 +469,11 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:github/foonathan/memory@v0.7-3",
-      "name": "foonathan_memory",
-      "version": "0.7-3",
-      "description": "Fetched and built by foonathan_memory_vendor.",
+      "bom-ref": "pkg:github/openssl/openssl@openssl-3.5.9",
+      "name": "openssl",
+      "version": "openssl-3.5.9",
+      "description": "Static libcrypto and libssl used by the DDS Security plugins of Fast-DDS, embedded with hidden symbols. Not on QNX, where the QNX SDP's shared OpenSSL is used.",
       "scope": "required",
-      "licenses": [
-        {
-          "license": {
-            "id": "Zlib"
-          }
-        }
-      ],
-      "purl": "pkg:github/foonathan/memory@v0.7-3",
-      "properties": [
-        {
-          "name": "flexiv:role",
-          "value": "embedded"
-        },
-        {
-          "name": "flexiv:git-commit",
-          "value": "0f0775770fd1c506fa9c5ad566bd6ba59659db66"
-        },
-        {
-          "name": "flexiv:pinned",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/foonathan/memory.git"
-        }
-      ],
-      "pedigree": {
-        "commits": [
-          {
-            "uid": "0f0775770fd1c506fa9c5ad566bd6ba59659db66",
-            "url": "https://github.com/foonathan/memory.git"
-          }
-        ]
-      }
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:github/eProsima/foonathan_memory_vendor@v1.3.1",
-      "name": "foonathan_memory_vendor",
-      "version": "v1.3.1",
-      "description": "CMake wrapper that fetches and builds foonathan/memory.",
-      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -630,19 +481,23 @@
           }
         }
       ],
-      "purl": "pkg:github/eProsima/foonathan_memory_vendor@v1.3.1",
+      "purl": "pkg:github/openssl/openssl@openssl-3.5.9",
       "properties": [
         {
           "name": "flexiv:role",
-          "value": "build"
+          "value": "embedded"
         },
         {
           "name": "flexiv:install-script",
-          "value": "thirdparty/scripts/install_foonathan_memory.sh"
+          "value": "thirdparty/scripts/install_OpenSSL.sh"
+        },
+        {
+          "name": "flexiv:platforms",
+          "value": "Linux, macOS, Windows"
         },
         {
           "name": "flexiv:git-commit",
-          "value": "e91681a25711c1811b2eaf2ba1e6996e0d9ecc84"
+          "value": "45e844fa2a14ec92d146bd8f5778ac130b6625fb"
         },
         {
           "name": "flexiv:pinned",
@@ -652,14 +507,14 @@
       "externalReferences": [
         {
           "type": "vcs",
-          "url": "https://github.com/eProsima/foonathan_memory_vendor.git"
+          "url": "https://github.com/openssl/openssl.git"
         }
       ],
       "pedigree": {
         "commits": [
           {
-            "uid": "e91681a25711c1811b2eaf2ba1e6996e0d9ecc84",
-            "url": "https://github.com/eProsima/foonathan_memory_vendor.git"
+            "uid": "45e844fa2a14ec92d146bd8f5778ac130b6625fb",
+            "url": "https://github.com/openssl/openssl.git"
           }
         ]
       }
@@ -754,6 +609,203 @@
           {
             "uid": "20b641ce138acc5e0ff49b07cd87451e53b4f943",
             "url": "https://github.com/jrl-umi3218/SpaceVecAlg.git"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/boost@1.83.0?download_url=https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
+      "name": "boost",
+      "version": "1.83.0",
+      "description": "Header-only use by RBDyn.",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSL-1.0"
+          }
+        }
+      ],
+      "purl": "pkg:generic/boost@1.83.0?download_url=https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "embedded"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_boost.sh"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6478edfe2f3305127cffe8caf73ea0176c53769f4bf1585be237eb30798c3b8e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "6478edfe2f3305127cffe8caf73ea0176c53769f4bf1585be237eb30798c3b8e"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gitlab/libeigen/eigen@3.4.0",
+      "name": "eigen",
+      "version": "3.4.0",
+      "description": "Header-only linear algebra library used in the public API. Not embedded: the consumer provides it through find_package(Eigen3).",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:gitlab/libeigen/eigen@3.4.0",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "external"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_eigen.sh"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "3147391d946bb4b6c68edd901f2add6ac1f31f8c"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://gitlab.com/libeigen/eigen.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "3147391d946bb4b6c68edd901f2add6ac1f31f8c",
+            "url": "https://gitlab.com/libeigen/eigen.git"
+          }
+        ],
+        "patches": [
+          {
+            "type": "unofficial",
+            "diff": {
+              "url": "thirdparty/patches/eigen_qnx802.patch"
+            }
+          }
+        ],
+        "notes": "thirdparty/patches/eigen_qnx802.patch: QNX builds only."
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/foonathan/memory@v0.7-3",
+      "name": "foonathan_memory",
+      "version": "0.7-3",
+      "description": "Fetched and built by foonathan_memory_vendor.",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "purl": "pkg:github/foonathan/memory@v0.7-3",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "embedded"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "0f0775770fd1c506fa9c5ad566bd6ba59659db66"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/foonathan/memory.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "0f0775770fd1c506fa9c5ad566bd6ba59659db66",
+            "url": "https://github.com/foonathan/memory.git"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/eProsima/foonathan_memory_vendor@v1.3.1",
+      "name": "foonathan_memory_vendor",
+      "version": "v1.3.1",
+      "description": "CMake wrapper that fetches and builds foonathan/memory.",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:github/eProsima/foonathan_memory_vendor@v1.3.1",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "build"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_foonathan_memory.sh"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "e91681a25711c1811b2eaf2ba1e6996e0d9ecc84"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/eProsima/foonathan_memory_vendor.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "e91681a25711c1811b2eaf2ba1e6996e0d9ecc84",
+            "url": "https://github.com/eProsima/foonathan_memory_vendor.git"
           }
         ]
       }
@@ -855,15 +907,16 @@
   ],
   "dependencies": [
     {
-      "ref": "pkg:github/flexivrobotics/flexiv_rdk@v1.10.0",
+      "ref": "pkg:github/flexivrobotics/flexiv_rdk@v1.10",
       "dependsOn": [
-        "pkg:generic/boost@1.83.0?download_url=https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
-        "pkg:gitlab/libeigen/eigen@3.4.0",
-        "pkg:github/eProsima/Fast-CDR@v1.0.29",
-        "pkg:github/eProsima/Fast-DDS@v2.6.12",
-        "pkg:github/foonathan/memory@v0.7-3",
+        "pkg:github/eProsima/Fast-CDR@v2.2.8",
+        "pkg:github/eProsima/Fast-DDS@v2.14.7",
+        "pkg:github/openssl/openssl@openssl-3.5.9",
         "pkg:github/jrl-umi3218/RBDyn@v1.9.5",
         "pkg:github/jrl-umi3218/SpaceVecAlg@v1.2.10",
+        "pkg:generic/boost@1.83.0?download_url=https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
+        "pkg:gitlab/libeigen/eigen@3.4.0",
+        "pkg:github/foonathan/memory@v0.7-3",
         "pkg:github/leethomason/tinyxml2@9.0.0",
         "pkg:github/jbeder/yaml-cpp@yaml-cpp-0.7.0"
       ]
