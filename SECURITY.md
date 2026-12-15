@@ -46,10 +46,7 @@ RDK release signing key. See [RELEASING.md](RELEASING.md#verifying-a-release) fo
 release.
 
 * Public key: [cmake/flexiv_release_key.asc](cmake/flexiv_release_key.asc)
-* Fingerprint: `TODO: to be published together with the release signing key`
-
-> **TODO:** the release signing key has not been published yet. Until it is, the key file and the
-> fingerprint above are placeholders.
+* Fingerprint: `22E4F4B0C4FD48BCB2C45023D263875A7A675616`
 
 The fingerprint is also set as `FLEXIV_RDK_RELEASE_KEY_FINGERPRINT` in
 [CMakeLists.txt](CMakeLists.txt). Always compare the fingerprint of the key you import against the

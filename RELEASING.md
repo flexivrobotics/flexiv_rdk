@@ -33,15 +33,16 @@ what they download. For reporting vulnerabilities, see [SECURITY.md](SECURITY.md
 
 ## Release signing key
 
-The public part of the release signing key is committed as
-[cmake/flexiv_release_key.asc](cmake/flexiv_release_key.asc), and its fingerprint is set as
-`FLEXIV_RDK_RELEASE_KEY_FINGERPRINT` in [CMakeLists.txt](CMakeLists.txt) and published in
-[SECURITY.md](SECURITY.md#release-signing-key).
+* Owner: Flexiv RDK Release Signing Key \<github@flexiv.com\>
+* Fingerprint: `22E4F4B0C4FD48BCB2C45023D263875A7A675616`
+* Public key: [cmake/flexiv_release_key.asc](cmake/flexiv_release_key.asc)
 
-> **TODO:** the release signing key has not been published yet. Both files above still contain
-> placeholders, so `-DFLEXIV_RDK_VERIFY_SIGNATURE=ON` fails on purpose until they are filled in.
+The same fingerprint is set as `FLEXIV_RDK_RELEASE_KEY_FINGERPRINT` in
+[CMakeLists.txt](CMakeLists.txt) and published in [SECURITY.md](SECURITY.md#release-signing-key).
 
-The secret key is held only by the release maintainers and is never stored in CI.
+The primary key only certifies and is kept offline. Releases are signed with its signing subkey.
+Signatures made with any of its signing subkeys verify against the same fingerprint. The secret key
+is held only by the release maintainers and is never stored in CI.
 
 ## Release steps
 
@@ -53,7 +54,7 @@ The secret key is held only by the release maintainers and is never stored in CI
 3. Generate and sign the checksum list over the exact files that will be uploaded, using
    `scripts/generate_release_checksums.sh` in the library source repository:
 
-       export RDK_RELEASE_SIGNING_KEY=<release key fingerprint>
+       export RDK_RELEASE_SIGNING_KEY=22E4F4B0C4FD48BCB2C45023D263875A7A675616
        bash scripts/generate_release_checksums.sh --output-dir <dir> <artifact>...
 
    The script refuses to run if `RDK_RELEASE_SIGNING_KEY` is not set, and checks the signature it
@@ -69,7 +70,7 @@ Import the release signing key and check that its fingerprint matches the one pu
 [SECURITY.md](SECURITY.md#release-signing-key):
 
     gpg --import cmake/flexiv_release_key.asc
-    gpg --fingerprint <fingerprint>
+    gpg --fingerprint 22E4F4B0C4FD48BCB2C45023D263875A7A675616
 
 Verify the tag:
 
