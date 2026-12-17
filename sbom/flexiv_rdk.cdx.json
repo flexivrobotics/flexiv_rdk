@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:9b22d7d9-d15d-53ff-b924-36cbf7dc898f",
+  "serialNumber": "urn:uuid:edac7734-2f9e-5239-b0fd-26bc2d5bebfd",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-14T20:06:21Z",
+    "timestamp": "2026-12-16T22:18:05Z",
     "tools": {
       "components": [
         {
@@ -191,9 +191,15 @@
             "diff": {
               "url": "thirdparty/patches/fastdds_qnx802.patch"
             }
+          },
+          {
+            "type": "backport",
+            "diff": {
+              "url": "thirdparty/patches/fastdds_macos_thread_priority.patch"
+            }
           }
         ],
-        "notes": "thirdparty/patches/fastdds_qnx802.patch: QNX builds only."
+        "notes": "thirdparty/patches/fastdds_qnx802.patch: QNX builds only. thirdparty/patches/fastdds_macos_thread_priority.patch: macOS builds only, Fast-DDS pull request 6672."
       },
       "components": [
         {
