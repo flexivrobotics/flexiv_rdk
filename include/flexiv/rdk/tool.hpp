@@ -98,7 +98,9 @@ public:
      * @brief [Blocking] Add a new tool with user-specified parameters.
      * @param[in] name Name of the new tool, must be unique.
      * @param[in] params Parameters of the new tool.
-     * @throw std::invalid_argument if the specified tool already exists.
+     * @throw std::invalid_argument if the specified tool already exists, or [params] contains any
+     * NaN, infinite, or out-of-float-range value, a negative mass or principal moment of inertia,
+     * or a (close to) zero TCP quaternion. The TCP quaternion is normalized before being sent.
      * @throw std::logic_error if robot is not in the correct control mode.
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
      * @note Applicable control modes: IDLE.
@@ -122,7 +124,9 @@ public:
      * @brief [Blocking] Update the parameters of an existing tool.
      * @param[in] name Name of the tool to update, must be an existing one.
      * @param[in] params New parameters for the specified tool.
-     * @throw std::invalid_argument if the specified tool does not exist.
+     * @throw std::invalid_argument if the specified tool does not exist, or [params] contains any
+     * NaN, infinite, or out-of-float-range value, a negative mass or principal moment of inertia,
+     * or a (close to) zero TCP quaternion. The TCP quaternion is normalized before being sent.
      * @throw std::logic_error if robot is not in the correct control mode.
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
      * @note Applicable control modes: IDLE.
@@ -147,11 +151,24 @@ public:
      * @param[in] tool_mounted Whether the tool to be calibrated is mounted on the robot flange when
      * triggering this calibration process. See details below.
      * @throw std::logic_error if robot is not in the correct control mode.
-     * @throw std::runtime_error if fault occurred during the calibration or failed to get the
-     * calibration result.
+     * @throw std::runtime_error if the calibration plan did not start within 10 seconds or ended
+     * immediately, e.g. because the connected robot does not support payload calibration via RDK,
+     * if fault occurred during the calibration, if the calibration did not finish within 600
+     * seconds, or if failed to get the calibration result.
      * @note Applicable control modes: IDLE.
-     * @note This function blocks until the calibration is finished.
+     * @note This function blocks until the calibration is finished. The robot is put back to IDLE
+     * before this function returns, including when it throws after the robot switched to
+     * NRT_PLAN_EXECUTION, even if the switch was not confirmed, but not when another client
+     * switched it to another mode meanwhile. A failure to put it back is logged as a warning and
+     * does not discard the calibration result. After a fault, the robot itself drops to IDLE and
+     * stays in IDLE once the fault is cleared.
+     * @warning If the switch to NRT_PLAN_EXECUTION was not confirmed and the robot applies it more
+     * than 1 second after this function gave up on it, the robot is left in NRT_PLAN_EXECUTION with
+     * nothing running. Call Robot::Stop() before the next calibration in that case.
      * @warning [tcp_location] in the returned struct will be zeros and should be ignored.
+     * @warning Payload calibration via RDK requires the calibration plans to be installed on the
+     * connected robot, which is not the case for every robot model. Calling this function on a
+     * robot without them throws std::runtime_error naming the plan that did not start.
      * @par How to properly calibrate the payload parameters of a tool?
      * 1. Call Switch("Flange") to disable any active tool from the robot software.
      * 2. Physically mount the tool to be calibrated to robot flange.
@@ -169,7 +186,7 @@ public:
     ToolParams CalibratePayloadParams(bool tool_mounted);
 
 private:
-    class Impl;
+    class RDK_HIDDEN Impl;
     std::unique_ptr<Impl> pimpl_;
 };
 

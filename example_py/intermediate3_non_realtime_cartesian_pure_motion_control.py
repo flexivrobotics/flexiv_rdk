@@ -140,8 +140,9 @@ def main():
         # The Cartesian motion force modes do pure motion control out of the box, thus nothing
         # needs to be explicitly configured
 
-        # NOTE: motion control always uses robot world frame, while force control can use
-        # either world or TCP frame as reference frame
+        # NOTE: the target pose is always expressed in the robot world frame, while the Cartesian
+        # stiffness, damping ratio and maximum contact wrench apply along the axes of the force
+        # control frame, the TCP frame unless set otherwise, see Robot::SetForceControlFrame()
 
         # Start Pure Motion Control
         # =========================================================================================

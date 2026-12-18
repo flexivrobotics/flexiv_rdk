@@ -32,31 +32,75 @@ public:
      * @brief [Blocking] Instantiate the robot control interface. RDK services will be started and
      * establish connection with the target robot.
      * @param[in] robot_sn Serial number of the robot to connect. The accepted formats are:
-     * "Rizon 4s-123456" and "Rizon4s-123456".
-     * @param[in] network_interface_whitelist Limit the network interface(s) that can be used to try
-     * to establish connection with the specified robot. The whitelisted network interface is
-     * defined by its associated IPv4 address. For example, {"10.42.0.1", "192.168.2.102"}. If left
-     * empty, all available network interfaces will be tried when searching for the specified robot.
+     * "Rizon 4s-123456" and "Rizon4s-123456". The part after the separator may only contain ASCII
+     * letters and digits.
+     * @param[in] network_interface_whitelist Limit the local network interface(s) that this program
+     * uses to try to establish connection with the specified robot. The whitelisted network
+     * interface is defined by its associated IPv4 address. For example, {"10.42.0.1",
+     * "192.168.2.102"}. If left empty, all available network interfaces will be tried when
+     * searching for the specified robot. See Network Interfaces below.
      * @param[in] verbose Enable/disable info and warning prints.
-     * @param[in] lite Whether to create a lite instance. See details below. A normal instance must
-     * have already connected to the robot for lite instances to function properly.
-     * @throw std::invalid_argument if the format of [robot_sn] is invalid.
+     * @param[in] lite Whether to create a lite instance. See details below. A lite instance sends
+     * its own heartbeat to the robot, so it works without a normal instance connected.
+     * @param[in] credentials_dir Folder holding the client credentials exported from the robot,
+     * required when Secure RDK connection is enabled on the robot. Leave empty to connect to a
+     * robot that does not have it enabled. See Secure Connection below.
+     * @throw std::invalid_argument if the format of [robot_sn] is invalid, or a credential file is
+     * missing from [credentials_dir], or the credentials belong to another robot.
      * @throw std::runtime_error if the initialization sequence failed.
      * @throw std::logic_error if the connected robot lacks a valid RDK license, or is incompatible
      * with this RDK library version, or is an unsupported robot model.
      * @warning This constructor blocks until the initialization sequence is successfully finished
      * and connection with the robot is established.
+     * @warning [network_interface_whitelist] is NOT an access control: it does not restrict which
+     * hosts can talk to this program. Unless secure connection is used, the connection to the robot
+     * is neither authenticated nor encrypted, so any host on the same subnet can read the robot
+     * states and commands, and impersonate the robot. Without secure connection, keep the robot and
+     * the computer running this program on an isolated network that no untrusted host can reach.
+     * @par Network Interfaces
+     * This program only exchanges data with robot addresses that are in the subnet of one of the
+     * computer's network interfaces, or of one of the whitelisted interfaces if
+     * [network_interface_whitelist] is given. The robot must therefore be on a directly connected
+     * subnet: a robot that can only be reached through a router is not found. A robot announces the
+     * IP addresses of all its network ports. If another interface of this computer, e.g. WiFi, is
+     * in the same subnet as one of the robot's other ports, whitelist the interface wired to the
+     * robot so that no data is sent through the other one.
+     * @par Secure Connection
+     * When Secure RDK connection is enabled on the robot, the robot only accepts programs that
+     * present client credentials it has issued, and every message, including the robot states,
+     * commands and Safety password, is authenticated and encrypted. In turn, this program only
+     * accepts the robot that issued its credentials, so no other host can impersonate the robot. To
+     * set up, export the client credentials from the robot (Elements > Settings > Remote mode),
+     * copy the exported folder to this computer, and pass its path as [credentials_dir]. Keep the
+     * folder private, as it holds a private key: anyone with a copy can connect to the robot.
+     * Resetting the robot's credentials invalidates every exported copy.
      * @par Lite Instance
      * Creating multiple instances of rdk::Robot that connect to the same robot is allowed. However,
      * every additional instance brings extra overhead that can restrict the total number of
      * instances due to limited computation power and network bandwidth. To mitigate the performance
      * impact, it is recommended to create a lite instance of rdk::Robot if it only needs to send
      * one-shot requests, which are functions marked with the [Blocking] tag. A lite instance does
-     * not receive robot states or system status, nor send motion commands.
+     * not receive robot states or system status, nor send motion commands. Because of that, a lite
+     * instance cannot check locally whether the robot is operational before sending a request; the
+     * robot itself rejects requests it cannot execute in its current state, and the rejection
+     * reason is part of the thrown exception message. Like any instance, a lite instance sends a
+     * heartbeat that identifies it to the robot. A lite instance that switches the control mode or
+     * starts a primitive or plan becomes the commanding instance, see below, so it must stay alive
+     * while the robot runs in that mode or executes that primitive or plan, otherwise the robot
+     * stops. If the lite instance would not outlive that motion, make such requests from a
+     * long-lived instance instead.
+     * @par Multiple Instances
+     * While one instance controls the robot in a direct (joint or Cartesian) control mode, the
+     * robot rejects requests from other instances to enter a direct control mode, and ignores their
+     * motion commands, until the controlling instance leaves the direct control mode or
+     * disconnects. The robot also stops by itself once the instance commanding it disconnects, e.g.
+     * when its program exits or crashes, even if other instances stay connected. The commanding
+     * instance is the one that switched the robot to its current control mode or last started a
+     * primitive or plan in it. A plan executed with [continue_exec] enabled keeps running.
      */
     Robot(const std::string& robot_sn,
         const std::vector<std::string>& network_interface_whitelist = {}, bool verbose = true,
-        bool lite = false);
+        bool lite = false, const std::string& credentials_dir = "");
     virtual ~Robot();
 
     //========================================= ACCESSORS ==========================================
@@ -104,9 +148,10 @@ public:
 
     /**
      * @brief [Non-blocking] Whether the robot is ready to be operated, which requires the
-     * following conditions to be met: enabled, brakes fully released, in auto mode, no fault, and
-     * not in reduced state.
-     * @return True: operational (operational_status() == READY); false: not operational.
+     * following conditions to be met: enabled, brakes fully released, in Auto (Remote) mode, and no
+     * fault. The robot can be operated in both normal and reduced state, see reduced().
+     * @return True: operational (operational_status() == READY or IN_REDUCED_STATE); false: not
+     * operational.
      * @warning The robot won't execute any user command until it's ready to be operated.
      */
     bool operational() const;
@@ -136,14 +181,25 @@ public:
     bool fault() const;
 
     /**
-     * @brief [Non-blocking] Whether the robot is in reduced state.
-     * @return True: in reduced state; false: not in reduced state.
+     * @brief [Non-blocking] Whether the robot is in reduced state, or switching between normal and
+     * reduced state in either direction.
+     * @return True: in reduced state, or switching to or from it; false: otherwise.
      * @par Reduced state
      * The robot will enter reduced state if a) the safety input for reduced state goes low or b)
      * robot TCP passes through any safety plane. The safety limits are lowered in reduced state
      * compared to normal state. Specific values for the safety limits can be configured in Flexiv
-     * Elements under Settings -> Safety Configuration. Please refer to the robot user manual for
-     * more details about system reduced state.
+     * Elements under Settings -> Safety Configuration, and read with Safety::current_limits().
+     * Please refer to the robot user manual for more details about system reduced state.
+     * @par Operating in reduced state
+     * The robot stays operational in reduced state and accepts all user commands, see
+     * operational(). This function returns true as soon as the robot starts switching from normal
+     * to reduced state. The switch takes about 0.5 s, after which the robot enforces the reduced
+     * safety limits. Motion primitives such as MoveJ, MoveL and MovePTP slow down to the reduced
+     * joint and TCP velocity limits by themselves. In the joint and Cartesian control modes,
+     * real-time and non-real-time alike, the robot follows the commands as they are: if they still
+     * exceed the reduced safety limits once the switch is done, the robot stops with a fault. So as
+     * soon as this function returns true, slow these commands down to within the reduced safety
+     * limits. This function returns false again once the robot is back in normal state.
      */
     bool reduced() const;
 
@@ -176,6 +232,9 @@ public:
      * @brief [Non-blocking] Whether the timeliness failure limit has been reached within a
      * 1-second moving window.
      * @return True: reached limit; false: not reached limit.
+     * @note The real-time (RT) streaming functions do not throw when this limit is reached, so an
+     * application running a real-time control loop should poll this function in the loop and
+     * decide how to react, e.g. stop the loop.
      * @see SetTimelinessFailureLimit().
      */
     bool reached_timeliness_failure_limit() const;
@@ -186,6 +245,8 @@ public:
      * @return Event log as a vector of RobotEvent, with the first element being the
      * oldest event and the last element being the latest event.
      * @warning Events before the last successful instantiation of this class are not stored.
+     * @note At most the latest 1000 events are kept, older ones are dropped. Each text field of an
+     * event is limited to 1024 characters, with control characters replaced by spaces.
      */
     std::vector<RobotEvent> event_log() const;
 
@@ -273,9 +334,12 @@ public:
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
      * @note This function blocks until the global variables are successfully set.
      * @warning The specified global variables need to be created first using Flexiv Elements.
+     * @deprecated Use flexiv::rdk::GlobalVars::Update() instead, which additionally supports
+     * creating and removing global variables.
      * @see global_variables().
      */
-    void SetGlobalVariables(const std::map<std::string, FlexivDataTypes>& global_vars);
+    [[deprecated("Use flexiv::rdk::GlobalVars::Update() instead")]] void SetGlobalVariables(
+        const std::map<std::string, FlexivDataTypes>& global_vars);
 
     /**
      * @brief [Blocking] Existing global variables and their current values.
@@ -283,9 +347,12 @@ public:
      * and 0. For example, {{"camera_offset", {0.1, -0.2, 0.3}}, {"start_plan", 1}}.
      * @throw std::runtime_error if failed to get a reply from the connected robot.
      * @note This function blocks until a reply is received.
+     * @deprecated Use flexiv::rdk::GlobalVars::values() instead.
      * @see SetGlobalVariables().
      */
-    std::map<std::string, FlexivDataTypes> global_variables() const;
+    [[deprecated(
+        "Use flexiv::rdk::GlobalVars::values() instead")]] std::map<std::string, FlexivDataTypes>
+    global_variables() const;
 
     /**
      * @brief [Blocking] Lock/unlock external axes (if any) during primitive execution, direct
@@ -312,8 +379,9 @@ public:
     /**
      * @brief [Non-blocking] Set the maximum tolerable percentage of real-time commands that arrived
      * the robot too late within a 1-second moving window. This only applies to the real-time
-     * control modes and functions marked as "Real-time (RT)" will throw an exception when this
-     * limit is reached.
+     * control modes. When this limit is reached, functions marked as "Real-time (RT)" print a
+     * warning (if verbose is enabled) but do NOT throw. Poll reached_timeliness_failure_limit() to
+     * detect this condition.
      * @param[in] percentage Percentage limit, default to 2%. Valid range: [0, 100].
      * @throw std::invalid_argument if [percentage] is outside the valid range.
      * @see reached_timeliness_failure_limit().
@@ -496,15 +564,51 @@ public:
      * compensation at all. Under-compensation increases natural damping of the joints, which can be
      * useful in some cases, e.g. zero-torque floating.
      * @throw std::invalid_argument if size of any input vector does not match robot DoF, or
+     * [torques] contains any NaN, infinite, or out-of-float-range value, or
      * [friction_comp_scale] is outside the valid range.
      * @throw std::logic_error if the robot is not in the correct control mode.
      * @throw std::runtime_error if the robot is not operational.
      * @note Applicable control modes: RT_JOINT_TORQUE.
      * @note Real-time (RT).
+     * @note To control the external axes with position commands instead of torque commands, use
+     * the other overload.
      * @warning Always stream smooth and continuous commands to avoid sudden movements.
      */
     void StreamJointTorque(const std::vector<double>& torques, bool enable_gravity_comp = true,
         bool enable_soft_limits = true, double friction_comp_scale = 100.0);
+
+    /**
+     * @brief [Non-blocking] Continuously stream joint torque commands to the robot manipulator and
+     * joint position commands to the external axes.
+     * @param[in] torques Target joint torques: \f$ \tau_d \in \mathbb{R}^{n \times 1} \f$. The
+     * values for the external axes are ignored. Unit: \f$ [Nm] \f$.
+     * @param[in] ext_axes_cmd Target joint positions, velocities, and accelerations of the
+     * external axes.
+     * @param[in] enable_gravity_comp Enable/disable gravity compensation of the robot manipulator.
+     * The external axes are always gravity compensated.
+     * @param[in] enable_soft_limits Enable/disable soft limits to keep the joints of the robot
+     * manipulator from moving outside allowed position range, which will trigger a safety fault
+     * that requires recovery operation.
+     * @param[in] friction_comp_scale Percentage of joint friction to be compensated. Valid range:
+     * [0, 100]. Setting to 100 means to compensate all joint friction, and 0 means no friction
+     * compensation at all.
+     * @throw std::invalid_argument if the robot has no external axes, or size of [torques] does not
+     * match robot DoF, or size of [ext_axes_cmd.q_d] does not match external axes DoF, or size of
+     * [ext_axes_cmd.dq_d] or [ext_axes_cmd.ddq_d] is neither 0 nor external axes DoF, or any input
+     * vector contains NaN, infinite, or out-of-float-range value, or [friction_comp_scale] is
+     * outside the valid range.
+     * @throw std::logic_error if the robot is not in the correct control mode.
+     * @throw std::runtime_error if the robot is not operational.
+     * @note Applicable control modes: RT_JOINT_TORQUE.
+     * @note Real-time (RT).
+     * @note The external axes will not move if they are locked, see LockExternalAxes().
+     * @note Unlike the other overload, where all joints track torque commands, here only the robot
+     * manipulator joints do, while the external axes track position commands.
+     * @warning Always stream smooth and continuous commands to avoid sudden movements.
+     */
+    void StreamJointTorque(const std::vector<double>& torques, const RtExtAxesCmd& ext_axes_cmd,
+        bool enable_gravity_comp = true, bool enable_soft_limits = true,
+        double friction_comp_scale = 100.0);
 
     /**
      * @brief [Non-blocking] Continuously stream joint position, velocity, and acceleration commands
@@ -516,7 +620,8 @@ public:
      * \f$. Unit: \f$ [rad/s] \f$.
      * @param[in] accelerations Target joint accelerations: \f$ \ddot{q}_d \in \mathbb{R}^{n \times
      * 1} \f$. Unit: \f$ [rad/s^2] \f$.
-     * @throw std::invalid_argument if size of any input vector does not match robot DoF.
+     * @throw std::invalid_argument if size of any input vector does not match robot DoF, or any
+     * input vector contains NaN, infinite, or out-of-float-range value.
      * @throw std::logic_error if the robot is not in the correct control mode.
      * @throw std::runtime_error if the robot is not operational.
      * @note Applicable control modes: RT_JOINT_IMPEDANCE, RT_JOINT_POSITION.
@@ -542,7 +647,8 @@ public:
      * @param[in] max_acc Maximum joint accelerations for the planned trajectory: \f$ \ddot{q}_{max}
      * \in \mathbb{R}^{n \times 1} \f$. Unit: \f$ [rad/s^2] \f$.
      * @throw std::invalid_argument if size of any input vector does not match robot DoF, or
-     * [max_vel] or [max_acc] contains any non-positive value.
+     * [max_vel] or [max_acc] contains any non-positive value, or any input vector contains NaN,
+     * infinite, or out-of-float-range value.
      * @throw std::logic_error if the robot is not in the correct control mode.
      * @throw std::runtime_error if the robot is not operational.
      * @note Applicable control modes: NRT_JOINT_IMPEDANCE, NRT_JOINT_POSITION.
@@ -569,8 +675,13 @@ public:
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
      * @note Applicable control modes: RT_JOINT_IMPEDANCE, NRT_JOINT_IMPEDANCE.
      * @note This function blocks until the request is successfully delivered.
+     * @note The values of the external axes, if any, are not used, but still checked: their
+     * RobotInfo::K_q_nom is infinite, so any stiffness that is not negative or NaN is accepted for
+     * them, infinity included, and [Z_q] must be within its valid range.
      * @warning Changing damping ratio [Z_q] to a non-nominal value may lead to performance and
      * stability issues, please use with caution.
+     * @warning [K_q] and [Z_q] are reset to their nominal values every time the robot enters an
+     * applicable control mode.
      */
     void SetJointImpedance(const std::vector<double>& K_q, const std::vector<double>& Z_q = {});
 
@@ -586,6 +697,8 @@ public:
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
      * @note Applicable control modes: RT_JOINT_IMPEDANCE, NRT_JOINT_IMPEDANCE.
      * @note This function blocks until the request is successfully delivered.
+     * @warning The maximum contact torques are reset to RobotInfo::tau_max every time the robot
+     * enters an applicable control mode.
      */
     void SetMaxContactTorque(const std::vector<double>& max_torques);
 
@@ -600,6 +713,8 @@ public:
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
      * @note Applicable control modes: RT_JOINT_IMPEDANCE, NRT_JOINT_IMPEDANCE.
      * @note This function blocks until the request is successfully delivered.
+     * @warning The inertia shaping scales are reset to 1.0, i.e. no shaping, every time the robot
+     * enters an applicable control mode.
      * @par Joint inertia shaping
      * In joint impedance control modes, it is possible to shape down the natural inertia of the
      * joints to make them behave as if they are lighter. The parameter [inertia_scales] sets the
@@ -615,11 +730,13 @@ public:
      * @param[in] pose Target TCP pose in world frame: \f$ {^{O}T_{TCP}}_{d} \in \mathbb{R}^{7
      * \times 1} \f$. Consists of \f$ \mathbb{R}^{3 \times 1} \f$ position and \f$ \mathbb{R}^{4
      * \times 1} \f$ quaternion: \f$ [x, y, z, q_w, q_x, q_y, q_z]^T \f$. Unit: \f$ [m]:[] \f$.
-     * @param[in] wrench Target TCP wrench (force and moment) in the force control reference frame
-     * (configured by SetForceControlFrame()): \f$ ^{0}F_d \in \mathbb{R}^{6 \times 1} \f$. The
-     * robot will track the target wrench using an explicit force controller. Consists of \f$
-     * \mathbb{R}^{3 \times 1} \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment: \f$ [f_x, f_y,
-     * f_z, m_x, m_y, m_z]^T \f$. Unit: \f$ [N]:[Nm] \f$.
+     * @param[in] wrench Target TCP wrench (force and moment) along the axes of the force control
+     * frame (configured by SetForceControlFrame()): \f$ ^{ctrl}F_d \in \mathbb{R}^{6 \times 1}
+     * \f$. The robot tracks it along the force-controlled axes (configured by
+     * SetForceControlAxis()) using an explicit force controller, and ignores it along the
+     * motion-controlled axes. Consists of \f$ \mathbb{R}^{3 \times 1} \f$ force and \f$
+     * \mathbb{R}^{3 \times 1} \f$ moment: \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T \f$. Unit: \f$
+     * [N]:[Nm] \f$.
      * @param[in] velocity Target TCP velocity (linear and angular) in world frame: \f$
      * ^{0}\dot{x}_d \in \mathbb{R}^{6 \times 1} \f$. Providing properly calculated target velocity
      * can improve the robot's overall tracking performance at the cost of reduced robustness.
@@ -631,6 +748,9 @@ public:
      * improve the robot's tracking performance for highly dynamic motions, but it's also okay to
      * leave this input 0. Consists of \f$ \mathbb{R}^{3 \times 1} \f$ linear and \f$
      * \mathbb{R}^{3 \times 1} \f$ angular acceleration. Unit: \f$ [m/s^2]:[rad/s^2] \f$.
+     * @throw std::invalid_argument if any input contains NaN, infinite, or out-of-float-range
+     * value, or the quaternion of [pose] is (close to) zero. The quaternion is normalized before
+     * being sent.
      * @throw std::logic_error if the robot is not in the correct control mode.
      * @throw std::runtime_error if the robot is not operational.
      * @note Applicable control modes: RT_CARTESIAN_MOTION_FORCE.
@@ -639,7 +759,8 @@ public:
      * force commands don't need to be continuous.
      * @warning Same as Flexiv Elements, the target wrench is expressed as wrench sensed at TCP
      * instead of wrench exerted by TCP. E.g. commanding f_z = +5 N will make the end-effector move
-     * towards -Z direction, so that upon contact, the sensed force will be +5 N.
+     * towards -Z direction of the force control frame, so that upon contact, the sensed force will
+     * be +5 N.
      * @par How to achieve pure motion control?
      * Use SetForceControlAxis() to disable force control for all Cartesian axes to achieve pure
      * motion control. This function does pure motion control by default.
@@ -666,11 +787,13 @@ public:
      * @param[in] pose Target TCP pose in world frame: \f$ {^{O}T_{TCP}}_{d} \in \mathbb{R}^{7
      * \times 1} \f$. Consists of \f$ \mathbb{R}^{3 \times 1} \f$ position and \f$ \mathbb{R}^{4
      * \times 1} \f$ quaternion: \f$ [x, y, z, q_w, q_x, q_y, q_z]^T \f$. Unit: \f$ [m]:[] \f$.
-     * @param[in] wrench Target TCP wrench (force and moment) in the force control reference frame
-     * (configured by SetForceControlFrame()): \f$ ^{0}F_d \in \mathbb{R}^{6 \times 1} \f$. The
-     * robot will track the target wrench using an explicit force controller. Consists of \f$
-     * \mathbb{R}^{3 \times 1} \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment: \f$ [f_x, f_y,
-     * f_z, m_x, m_y, m_z]^T \f$. Unit: \f$ [N]:[Nm] \f$.
+     * @param[in] wrench Target TCP wrench (force and moment) along the axes of the force control
+     * frame (configured by SetForceControlFrame()): \f$ ^{ctrl}F_d \in \mathbb{R}^{6 \times 1}
+     * \f$. The robot tracks it along the force-controlled axes (configured by
+     * SetForceControlAxis()) using an explicit force controller, and ignores it along the
+     * motion-controlled axes. Consists of \f$ \mathbb{R}^{3 \times 1} \f$ force and \f$
+     * \mathbb{R}^{3 \times 1} \f$ moment: \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T \f$. Unit: \f$
+     * [N]:[Nm] \f$.
      * @param[in] velocity Target TCP velocity (linear and angular) in world frame when reaching the
      * target pose specified above: \f$ ^{0}\dot{x}_d \in \mathbb{R}^{6 \times 1} \f$. Providing
      * properly calculated target velocity can improve the robot's overall tracking performance at
@@ -685,13 +808,16 @@ public:
      * pose. A safe value is provided as default. Unit: \f$ [m/s^2] \f$.
      * @param[in] max_angular_acc Maximum Cartesian angular acceleration when moving to the target
      * pose. A safe value is provided as default. Unit: \f$ [rad/s^2] \f$.
-     * @throw std::invalid_argument if any of the last 4 input parameters is not positive.
+     * @throw std::invalid_argument if any of the last 4 input parameters is not positive, or any
+     * input contains NaN, infinite, or out-of-float-range value, or the quaternion of [pose] is
+     * (close to) zero. The quaternion is normalized before being sent.
      * @throw std::logic_error if the robot is not in the correct control mode.
      * @throw std::runtime_error if the robot is not operational.
      * @note Applicable control modes: NRT_CARTESIAN_MOTION_FORCE, NRT_SUPER_PRIMITIVE.
      * @warning Same as Flexiv Elements, the target wrench is expressed as wrench sensed at TCP
      * instead of wrench exerted by TCP. E.g. commanding f_z = +5 N will make the end-effector move
-     * towards -Z direction, so that upon contact, the sensed force will be +5 N.
+     * towards -Z direction of the force control frame, so that upon contact, the sensed force will
+     * be +5 N.
      * @par How to achieve pure motion control?
      * Use SetForceControlAxis() to disable force control for all Cartesian axes to achieve pure
      * motion control. This function does pure motion control by default.
@@ -723,26 +849,28 @@ public:
      * @throw std::invalid_argument if [cart_cmds] is empty, if [joint_pos] is empty, if
      * [cart_cmds] and [joint_pos] do not contain the same number of waypoints, if any waypoint's
      * max velocity/acceleration parameters is not positive, if any waypoint's duration is
-     * negative, or if any joint position vector size is not equal to RobotInfo::DoF.
+     * negative, if any joint position vector size is not equal to RobotInfo::DoF, or if any input
+     * contains NaN, infinite, or out-of-float-range value, or a (close to) zero quaternion. The
+     * quaternions are normalized before being sent.
      * @throw std::logic_error if the robot is not in the correct control mode.
      * @throw std::runtime_error if the robot is not operational.
      * @note Applicable control modes: NRT_SUPER_PRIMITIVE.
      * @warning Same as Flexiv Elements, the target wrench is expressed as wrench sensed at TCP
      * instead of wrench exerted by TCP. E.g. commanding f_z = +5 N will make the end-effector move
-     * towards -Z direction, so that upon contact, the sensed force will be +5 N.
+     * towards -Z direction of the force control frame, so that upon contact, the sensed force will
+     * be +5 N.
      * @par How to achieve pure motion control?
      * Use SetForceControlAxis() to disable force control for all Cartesian axes to achieve pure
      * motion control. This function does pure motion control by default.
      * @par How to achieve pure force control?
      * Use SetForceControlAxis() to enable force control for all Cartesian axes to achieve pure
-     * force control, active or passive.
+     * force control. NRT_SUPER_PRIMITIVE always uses active force control.
      * @par How to achieve unified motion-force control?
      * Use SetForceControlAxis() to enable force control for one or more Cartesian axes and leave
      * the rest axes motion-controlled, then provide target pose for the motion-controlled axes and
      * target wrench for the force-controlled axes.
      * @see SetCartesianImpedance(), SetMaxContactWrench(), SetNullSpacePosture(),
-     * SetForceControlAxis(), SetForceControlFrame(), SetPassiveForceControl(),
-     * SendCartesianMotionForce().
+     * SetForceControlAxis(), SetForceControlFrame(), SendCartesianMotionForce().
      */
     void SendMultiCartesianMotionForce(const std::vector<NrtCartesianCmd>& cart_cmds,
         const std::vector<std::vector<double>>& joint_pos);
@@ -754,11 +882,13 @@ public:
      * Setting motion stiffness of a motion-controlled Cartesian axis to 0 will make this axis
      * free-floating. Consists of \f$ \mathbb{R}^{3 \times 1} \f$ linear stiffness and \f$
      * \mathbb{R}^{3 \times 1} \f$ angular stiffness: \f$ [k_x, k_y, k_z, k_{Rx}, k_{Ry}, k_{Rz}]^T
-     * \f$. Valid range: [0, RobotInfo::K_x_nom]. Unit: \f$ [N/m]:[Nm/rad] \f$.
+     * \f$, along the axes of the force control frame, see SetForceControlFrame().
+     * Valid range: [0, RobotInfo::K_x_nom]. Unit: \f$ [N/m]:[Nm/rad] \f$.
      * @param[in] Z_x Cartesian motion damping ratio: \f$ Z_x \in \mathbb{R}^{6 \times 1} \f$.
      * Consists of \f$ \mathbb{R}^{3 \times 1} \f$ linear damping ratio and \f$ \mathbb{R}^{3 \times
      * 1} \f$ angular damping ratio: \f$ [\zeta_x, \zeta_y, \zeta_z, \zeta_{Rx}, \zeta_{Ry},
-     * \zeta_{Rz}]^T \f$. Valid range: [0.3, 0.8]. The nominal (safe) value is provided as default.
+     * \zeta_{Rz}]^T \f$, along the axes of the force control frame. Valid range: [0.3, 0.8]. The
+     * nominal (safe) value is provided as default.
      * @throw std::invalid_argument if [K_x] or [Z_x] contains any value outside the valid range.
      * @throw std::logic_error if the robot is not in the correct control mode.
      * @throw std::runtime_error if failed to deliver the request to the connected robot.
@@ -767,6 +897,8 @@ public:
      * @note This function blocks until the request is successfully delivered.
      * @warning Changing damping ratio [Z_x] to a non-nominal value may lead to performance and
      * stability issues, please use with caution.
+     * @warning [K_x] and [Z_x] are reset to their nominal values every time the robot enters an
+     * applicable control mode.
      */
     void SetCartesianImpedance(const std::array<double, kCartDoF>& K_x,
         const std::array<double, kCartDoF>& Z_x = {0.7, 0.7, 0.7, 0.7, 0.7, 0.7});
@@ -788,6 +920,8 @@ public:
      * @note This function blocks until the request is successfully delivered.
      * @warning The maximum contact wrench regulation cannot be enabled if any of the rotational
      * Cartesian axes is enabled for moment control.
+     * @warning The maximum contact wrench regulation is disabled again every time the robot enters
+     * an applicable control mode.
      */
     void SetMaxContactWrench(const std::array<double, kCartDoF>& max_wrench);
 
@@ -804,8 +938,8 @@ public:
      * @note Applicable control modes: RT_CARTESIAN_MOTION_FORCE, NRT_CARTESIAN_MOTION_FORCE,
      * NRT_SUPER_PRIMITIVE.
      * @note This function blocks until the request is successfully delivered.
-     * @warning The reference joint positions will be automatically reset to the robot's current
-     * joint positions upon re-entering the applicable control modes.
+     * @warning The reference joint positions are reset to the robot's current joint positions every
+     * time the robot enters an applicable control mode.
      * @par Null-space posture control
      * Similar to human arm, a robotic arm with redundant joint-space degree(s) of freedom (DoF > 6)
      * can change its overall posture without affecting the ongoing primary task. This is achieved
@@ -835,8 +969,8 @@ public:
      * @note Applicable control modes: RT_CARTESIAN_MOTION_FORCE, NRT_CARTESIAN_MOTION_FORCE,
      * NRT_SUPER_PRIMITIVE.
      * @note This function blocks until the request is successfully delivered.
-     * @warning The optimization weights will be automatically reset to the provided default values
-     * upon re-entering the applicable control modes.
+     * @warning The optimization weights are reset to the provided default values every time the
+     * robot enters an applicable control mode.
      */
     void SetNullSpaceObjectives(double linear_manipulability = 0.0,
         double angular_manipulability = 0.0, double ref_positions_tracking = 0.5);
@@ -860,40 +994,63 @@ public:
      * @warning The maximum linear velocity protection for force control axes is only effective
      * under active force control (i.e. passive force control disabled), see
      * SetPassiveForceControl().
+     * @warning Force control is disabled for all Cartesian axes and [max_linear_vel] is reset to
+     * its default value [1.0, 1.0, 1.0] every time the robot enters an applicable control mode.
+     * @warning Moment control, i.e. force control of any of the rotational axes Rx, Ry and Rz,
+     * comes with conditions that the robot only checks once it applies the setting. If any of them
+     * is not met, the robot faults: no maximum contact moment is set (see SetMaxContactWrench()),
+     * and the robot has a 6-axis F/T sensor at the flange.
      */
     void SetForceControlAxis(const std::array<bool, kCartDoF>& enabled_axes,
         const std::array<double, kCartDoF / 2>& max_linear_vel = {1.0, 1.0, 1.0});
 
     /**
      * @brief [Blocking] Set reference frame for force control while in the Cartesian motion-force
-     * control modes. The force control frame is defined by specifying its transformation with
-     * regard to the root coordinate.
-     * @param[in] root_coord Reference coordinate of [T_in_root].
+     * control modes. Same as the force control frame [forceCoord] of the Cartesian motion-force
+     * primitives in Flexiv Elements, e.g. MoveTraj, the force control frame is given by its
+     * orientation relative to a reference coordinate, which also sets how the frame moves.
+     * @param[in] root_coord Reference coordinate of [T_in_root], which sets how the force control
+     * frame moves:
+     * - CoordType::WORLD: the world frame. The force control frame stays fixed in the world frame.
+     * - CoordType::TCP_START: the TCP frame at the moment this function is called, as last
+     *   received in states(). The force control frame then stays fixed in the world frame. The
+     *   orientation of the TCP is taken from the latest robot states the client received, so call
+     *   it with fresh states and while the TCP is not rotating, otherwise the frame lags behind
+     *   the actual TCP.
+     * - CoordType::TCP_ONLINE: the TCP frame. The force control frame stays fixed in the TCP frame,
+     *   i.e. rotates with the TCP. CoordType::TCP is a deprecated alias of it.
      * @param[in] T_in_root Transformation from [root_coord] to the user-defined force control
      * frame: \f$ ^{root}T_{force} \in \mathbb{R}^{7 \times 1} \f$. Consists of \f$ \mathbb{R}^{3
      * \times 1} \f$ position and \f$ \mathbb{R}^{4 \times 1} \f$ quaternion: \f$ [x, y, z, q_w,
-     * q_x, q_y, q_z]^T \f$. Unit: \f$ [m]:[] \f$. If root coordinate is a fixed one (e.g. WORLD),
-     * then the force control frame will also be fixed; if root coordinate is a moving one (e.g.
-     * TCP), then the force control frame will also be moving with the root coordinate. An identity
-     * transformation is provided as default.
+     * q_x, q_y, q_z]^T \f$. Unit: \f$ [m]:[] \f$. Only the orientation is used: the position part
+     * is ignored and force control always acts at the TCP. An identity transformation is provided
+     * as default.
+     * @throw std::invalid_argument if [root_coord] is invalid, or if [T_in_root] contains NaN,
+     * infinite, or out-of-float-range value, or a (close to) zero quaternion. The quaternion is
+     * normalized before being sent.
      * @throw std::logic_error if the robot is not in the correct control mode.
-     * @throw std::runtime_error if failed to deliver the request to the connected robot.
+     * @throw std::runtime_error if the robot rejected the request because force control is enabled
+     * for any Cartesian axis, if [root_coord] is CoordType::TCP_START and no TCP pose has been
+     * received yet, or if failed to deliver the request to the connected robot.
      * @note Applicable control modes: RT_CARTESIAN_MOTION_FORCE, NRT_CARTESIAN_MOTION_FORCE,
      * NRT_SUPER_PRIMITIVE.
      * @note This function blocks until the request is successfully delivered.
-     * @note If not set, the robot will use WORLD origin as the force control frame by default.
+     * @note This function can only be called while force control is disabled for all Cartesian
+     * axes, e.g. after entering the control mode and before calling SetForceControlAxis(), so that
+     * the force-controlled axes never turn while in use.
+     * @note If not set, the force control frame is the TCP frame, i.e. CoordType::TCP_ONLINE with
+     * an identity transformation.
+     * @warning The force control frame is reset to the TCP frame every time the robot enters an
+     * applicable control mode.
      * @par Force control frame
-     * In Cartesian motion-force control modes, the reference frame of motion control is always the
-     * world frame, but the reference frame of force control can be an arbitrary one. While the
-     * world frame is the commonly used global coordinate, the current TCP frame is a dynamic local
-     * coordinate whose transformation with regard to the world frame changes as the robot TCP
-     * moves. When using world frame with no transformation as the force control frame, the
-     * force-controlled axes and motion-controlled axes are guaranteed to be orthogonal. Otherwise,
-     * the force-controlled axes and motion-controlled axes are NOT guaranteed to be orthogonal
-     * because different reference frames are used. In this case, it's recommended but not required
-     * to set the target pose such that the actual robot motion direction(s) are orthogonal to force
-     * direction(s). If they are not orthogonal, the motion control's vector component(s) in the
-     * force direction(s) will be eliminated.
+     * In Cartesian motion-force control modes, the target pose and twist are expressed in the
+     * world frame, whereas the target wrench, stiffness, damping ratio, maximum contact wrench,
+     * force-controlled axes and their maximum linear velocity apply along the axes of the force
+     * control frame. Motion and force control are selected in the same frame, so the
+     * force-controlled and motion-controlled axes are always complementary along the axes of the
+     * force control frame, and the component of the motion command along the force-controlled axes
+     * is always removed. It's therefore recommended but not required to set the target pose such
+     * that the actual robot motion direction(s) are orthogonal to the force direction(s).
      */
     void SetForceControlFrame(CoordType root_coord,
         const std::array<double, kPoseSize>& T_in_root = {0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0});
@@ -906,10 +1063,16 @@ public:
      * @param[in] is_enabled True: enable; false: disable. By default, passive force control is
      * disabled and active force control is used.
      * @throw std::logic_error if the robot is not in the correct control mode.
-     * @throw std::runtime_error if failed to deliver the request to the connected robot.
-     * @note Applicable control modes: IDLE.
+     * @throw std::runtime_error if the robot rejected the request because force control is enabled
+     * for any Cartesian axis, or if failed to deliver the request to the connected robot.
+     * @note Applicable control modes: RT_CARTESIAN_MOTION_FORCE, NRT_CARTESIAN_MOTION_FORCE.
+     * NRT_SUPER_PRIMITIVE always uses active force control.
      * @note This function blocks until the request is successfully delivered.
-     * @note If not set, the passive force control is disabled by default.
+     * @note This function can only be called while force control is disabled for all Cartesian
+     * axes, e.g. after entering the control mode and before calling SetForceControlAxis(), so that
+     * the gains of the force control loop never change while it is in use.
+     * @warning Passive force control is disabled again every time the robot enters an applicable
+     * control mode.
      * @par Difference between active and passive force control
      * Active force control uses a feedback loop to reduce the error between target wrench and
      * measured wrench. This method results in better force tracking performance, but at the cost of
@@ -943,11 +1106,12 @@ public:
     std::array<bool, kIOPorts> digital_inputs() const;
 
 private:
-    class Impl;
+    class RDK_HIDDEN Impl;
     std::unique_ptr<Impl> pimpl_;
 
     friend class Device;
     friend class FileIO;
+    friend class GlobalVars;
     friend class Gripper;
     friend class Maintenance;
     friend class Model;

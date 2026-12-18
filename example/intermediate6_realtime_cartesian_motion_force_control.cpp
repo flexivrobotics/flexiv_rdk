@@ -73,6 +73,12 @@ void PeriodicTask(rdk::Robot& robot, const std::array<double, rdk::kPoseSize>& i
                 "PeriodicTask: Fault occurred on the connected robot, exiting ...");
         }
 
+        // Monitor timeliness of the real-time commands. The RT streaming functions only log a
+        // warning when commands arrive late and do not throw, so the application must poll this
+        if (robot.reached_timeliness_failure_limit()) {
+            throw std::runtime_error("PeriodicTask: Timeliness failure limit reached, exiting ...");
+        }
+
         // Initialize target pose to initial pose
         auto target_pose = init_pose;
 
@@ -80,7 +86,8 @@ void PeriodicTask(rdk::Robot& robot, const std::array<double, rdk::kPoseSize>& i
         double Fz = 0.0;
         if (force_ctrl_frame == rdk::CoordType::WORLD) {
             Fz = kPressingForce;
-        } else if (force_ctrl_frame == rdk::CoordType::TCP) {
+        } else {
+            // TCP_ONLINE or TCP_START, whose Z axis points out of the flange
             Fz = -kPressingForce;
         }
         std::array<double, rdk::kCartDoF> target_wrench = {0.0, 0.0, Fz, 0.0, 0.0, 0.0};
@@ -133,7 +140,7 @@ int main(int argc, char* argv[])
     auto force_ctrl_frame = rdk::CoordType::WORLD;
     if (rdk::utility::ProgramArgsExist(argc, argv, "--TCP")) {
         std::cout << "Reference frame used for force control: robot TCP frame" << std::endl;
-        force_ctrl_frame = rdk::CoordType::TCP;
+        force_ctrl_frame = rdk::CoordType::TCP_ONLINE;
     } else {
         std::cout << "Reference frame used for force control: robot world frame" << std::endl;
     }
@@ -254,24 +261,25 @@ int main(int argc, char* argv[])
         // details
         robot.SetForceControlFrame(force_ctrl_frame);
 
+        // Uncomment the following line to enable passive force control, otherwise active force
+        // control is used by default. Like the force control frame, it can only be set before any
+        // axis is force controlled. See function doc for more details
+        /* robot.SetPassiveForceControl(true); */
+
         // Set which Cartesian axis(s) to activate for force control. See function doc for more
         // details. Here we only active Z axis
         robot.SetForceControlAxis(
             std::array<bool, rdk::kCartDoF> {false, false, true, false, false, false});
 
-        // Uncomment the following line to enable passive force control, otherwise active force
-        // control is used by default. See function doc for more details
-        /* robot.setPassiveForceControl(true); */
-
-        // NOTE: motion control always uses robot world frame, while force control can use
-        // either world or TCP frame as reference frame
+        // NOTE: the target pose is always expressed in the robot world frame, while the
+        // force-controlled axes and the target wrench are along the axes of the force control frame
 
         // Start Unified Motion Force Control
         // =========================================================================================
-        // Disable max contact wrench regulation. Need to do this AFTER the force control in Z axis
-        // is activated (i.e. motion control disabled in Z axis) and the motion force control mode
-        // is entered, this way the contact force along Z axis is explicitly regulated and will not
-        // spike after the max contact wrench regulation for motion control is disabled
+        // Disable max contact wrench regulation, so that the contact force along the
+        // force-controlled Z axis is explicitly regulated. The robot already disables it every time
+        // it enters the control mode, so this call only makes that explicit. See function doc for
+        // more details
         std::array<double, rdk::kCartDoF> inf;
         inf.fill(std::numeric_limits<double>::infinity());
         robot.SetMaxContactWrench(inf);

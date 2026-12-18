@@ -67,6 +67,12 @@ void PeriodicTask(rdk::Robot& robot, const std::array<double, rdk::kPoseSize>& i
                 "PeriodicTask: Fault occurred on the connected robot, exiting ...");
         }
 
+        // Monitor timeliness of the real-time commands. The RT streaming functions only log a
+        // warning when commands arrive late and do not throw, so the application must poll this
+        if (robot.reached_timeliness_failure_limit()) {
+            throw std::runtime_error("PeriodicTask: Timeliness failure limit reached, exiting ...");
+        }
+
         // Initialize target pose to initial pose
         auto target_pose = init_pose;
 
@@ -264,8 +270,9 @@ int main(int argc, char* argv[])
         // The Cartesian motion force modes do pure motion control out of the box, thus nothing
         // needs to be explicitly configured
 
-        // NOTE: motion control always uses robot world frame, while force control can use
-        // either world or TCP frame as reference frame
+        // NOTE: the target pose is always expressed in the robot world frame, while the Cartesian
+        // stiffness, damping ratio and maximum contact wrench apply along the axes of the force
+        // control frame, the TCP frame unless set otherwise, see Robot::SetForceControlFrame()
 
         // Start Pure Motion Control
         // =========================================================================================

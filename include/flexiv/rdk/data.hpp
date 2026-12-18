@@ -38,8 +38,8 @@ constexpr size_t kIOPorts = 18;
 constexpr size_t kMaxExtAxes = 6;
 
 /**
- * @brief Operational status of the robot. Except for the first two, the other enumerators
- * indicate the cause of the robot being not ready to operate.
+ * @brief Operational status of the robot. Except for UNKNOWN, READY and IN_REDUCED_STATE, the
+ * other enumerators indicate the cause of the robot being not ready to operate.
  * @see Robot::operational_status().
  */
 enum class OperationalStatus
@@ -52,7 +52,7 @@ enum class OperationalStatus
     RELEASING_BRAKE,    ///< Brake release in progress, please wait.
     MINOR_FAULT,        ///< Minor fault occurred, call ClearFault() to try clearing it.
     CRITICAL_FAULT,     ///< Critical fault occurred, call ClearFault() to try clearing it.
-    IN_REDUCED_STATE,   ///< In reduced state, see reduced().
+    IN_REDUCED_STATE,   ///< Ready to be operated, in reduced state, see reduced().
     IN_RECOVERY_STATE,  ///< In recovery state, see recovery().
     IN_MANUAL_MODE,     ///< In Manual mode, need to switch to Auto (Remote) mode.
     IN_AUTO_MODE,       ///< In regular Auto mode, need to switch to Auto (Remote) mode.
@@ -65,12 +65,23 @@ static const std::array<std::string, static_cast<size_t>(OperationalStatus::IN_A
         "In reduced state", "In recovery state", "In Manual mode", "In regular Auto mode"};
 
 /**
- * @brief Type of commonly-used reference coordinates.
+ * @brief Reference coordinate of the force control frame, see Robot::SetForceControlFrame(). The
+ * options are those of the force control frame [forceCoord] of the Cartesian motion-force
+ * primitives in Flexiv Elements, e.g. MoveTraj.
  */
 enum class CoordType
 {
-    WORLD, ///< World frame (fixed).
-    TCP,   ///< TCP frame (move with the robot's end effector).
+    /** World frame, "WORLD::WORLD_ORIGIN" in Flexiv Elements. The force control frame stays fixed
+     * in the world frame. */
+    WORLD,
+    /** TCP frame, "TCP::ONLINE" in Flexiv Elements. The force control frame stays fixed in the TCP
+     * frame, i.e. rotates with the TCP. Same as the former TCP. */
+    TCP_ONLINE,
+    /** TCP frame at the moment the force control frame is set, "TCP::START" in Flexiv Elements.
+     * The force control frame then stays fixed in the world frame. */
+    TCP_START,
+    /** Deprecated alias of TCP_ONLINE, kept for compatibility, use TCP_ONLINE instead. */
+    TCP [[deprecated("Use CoordType::TCP_ONLINE")]] = TCP_ONLINE,
 };
 
 /**
@@ -384,8 +395,13 @@ struct PlanInfo
     /** Assigned plan name */
     std::string assigned_plan_name = {};
 
-    /** Velocity scale */
-    double velocity_scale = {};
+    /**
+     * Percentage scale of the overall velocity of robot motions, the same one that
+     * Robot::SetVelocityScale() sets. Valid range: [0, 100]. 100 means moving with 100% of the
+     * specified motion velocity, and 0 means not moving at all.
+     * @note Only reflects the actual scale while a plan is running, reads 100 otherwise.
+     */
+    unsigned int velocity_scale = {};
 
     /** Waiting for user signal to step the breakpoint */
     bool waiting_for_step = {};
@@ -500,7 +516,7 @@ struct NrtCartesianCmd
     /**
      * @brief Custom constructor.
      * @param[in] pose_d Target TCP pose in world frame.
-     * @param[in] wrench_d Target TCP wrench in the force control reference frame.
+     * @param[in] wrench_d Target TCP wrench along the axes of the force control frame.
      * @param[in] twist_d Target TCP twist in world frame.
      * @param[in] max_linear_vel Maximum Cartesian linear velocity when moving to the target pose.
      * @param[in] max_angular_vel Maximum Cartesian angular velocity when moving to the target pose.
@@ -532,11 +548,12 @@ struct NrtCartesianCmd
      * quaternion: \f$ [x, y, z, q_w, q_x, q_y, q_z]^T \f$. Unit: \f$ [m]:[] \f$ */
     std::array<double, kPoseSize> pose_d = {};
 
-    /** Target TCP wrench in the force control reference frame (configured by
-     * SetForceControlFrame()): \f$ ^{O}F_d \in \mathbb{R}^{6 \times 1} \f$. The robot will track
-     * the target wrench using an explicit force controller. Consists of \f$ \mathbb{R}^{3 \times 1}
-     * \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment: \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T
-     * \f$. Unit: \f$ [N]:[Nm] \f$ */
+    /** Target TCP wrench along the axes of the force control frame (configured by
+     * Robot::SetForceControlFrame()): \f$ ^{ctrl}F_d \in \mathbb{R}^{6 \times 1} \f$. The robot
+     * tracks it along the force-controlled axes (configured by Robot::SetForceControlAxis()) using
+     * an explicit force controller, and ignores it along the motion-controlled axes. Consists of
+     * \f$ \mathbb{R}^{3 \times 1} \f$ force and \f$ \mathbb{R}^{3 \times 1} \f$ moment:
+     * \f$ [f_x, f_y, f_z, m_x, m_y, m_z]^T \f$. Unit: \f$ [N]:[Nm] \f$ */
     std::array<double, kCartDoF> wrench_d = {};
 
     /** Target TCP twist in world frame: \f$ ^{O}\dot{x}_d \in \mathbb{R}^{6 \times 1} \f$.
@@ -565,6 +582,46 @@ struct NrtCartesianCmd
     /** Desired time to reach this waypoint from the previous one. Set to 0 to leave
      * unspecified and let motion generation determine the timing. Unit: \f$ [s] \f$ */
     double duration = 0.0;
+};
+
+/**
+ * @struct RtExtAxesCmd
+ * @brief Commands data for the external axes in real-time joint torque control, which makes them
+ * track joint positions while the manipulator tracks joint torques.
+ * @see Robot::StreamJointTorque().
+ */
+struct RtExtAxesCmd
+{
+    /** Default constructor */
+    RtExtAxesCmd() = default;
+
+    /**
+     * @brief Custom constructor.
+     * @param[in] q_d Target joint positions of the external axes.
+     * @param[in] dq_d Target joint velocities of the external axes. Leave empty for 0.
+     * @param[in] ddq_d Target joint accelerations of the external axes. Leave empty for 0.
+     */
+    RtExtAxesCmd(const std::vector<double>& q_d, const std::vector<double>& dq_d = {},
+        const std::vector<double>& ddq_d = {})
+    : q_d(q_d)
+    , dq_d(dq_d)
+    , ddq_d(ddq_d)
+    {
+    }
+
+    /** Target joint positions of the external axes: \f$ q_{e,d} \in \mathbb{R}^{n_e \times 1} \f$.
+     * Unit: \f$ [rad] or [m] \f$ */
+    std::vector<double> q_d = {};
+
+    /** Target joint velocities of the external axes: \f$ \dot{q}_{e,d} \in \mathbb{R}^{n_e \times
+     * 1} \f$. Providing properly calculated target velocities removes the tracking lag behind a
+     * moving target. Leave empty for 0. Unit: \f$ [rad/s] or [m/s] \f$ */
+    std::vector<double> dq_d = {};
+
+    /** Target joint accelerations of the external axes: \f$ \ddot{q}_{e,d} \in \mathbb{R}^{n_e
+     * \times 1} \f$. Providing properly calculated target accelerations removes the tracking lag
+     * while speeding up or slowing down. Leave empty for 0. Unit: \f$ [rad/s^2] or [m/s^2] \f$ */
+    std::vector<double> ddq_d = {};
 };
 
 /** Alias of the variant that holds all possible types of data exchanged with Flexiv robots */

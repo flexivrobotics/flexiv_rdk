@@ -11,20 +11,24 @@ Flexiv RDK (Robotic Development Kit), a key component of the Flexiv Robotic Soft
 
 ## LLM Guidance
 
-For AI-assisted code generation in this repository, see [llms.txt](llms.txt).
+For AI-assisted code generation in this repository, see [AGENTS.md](AGENTS.md).
 
 ## Environment Compatibility
 
 | **OS**                | **Platform**    | **C++ compiler kit** | **Python interpreter** |
 | --------------------- | --------------- | -------------------- | ---------------------- |
 | Linux (Ubuntu 22.04+) | x86_64, aarch64 | GCC   v11.4+         | 3.10, 3.12, 3.14       |
-| macOS 12+             | arm64           | Clang v14.0+         | 3.10, 3.12             |
+| macOS 14+             | arm64           | Clang v16.0+         | 3.10, 3.12             |
 | Windows 10+           | x86_64          | MSVC  v14.2+         | 3.10, 3.12             |
 | QNX 8.0.3+            | x86_64, aarch64 | QCC   v12.2+         | Not supported          |
 
 ## Important Notice
 
 Before trying to run any RDK program, please make sure to carefully go through the [First Time Setup](https://www.flexiv.com/software/rdk/manual/index.html#first-time-setup) chapter in RDK Manual. Otherwise, you might run into blocking issues.
+
+## Security
+
+Robots running software v3.12 or later offer secure connection: once it is enabled on the robot and the client credentials exported from it are passed to `rdk::Robot`, the communication between RDK and the robot is authenticated and encrypted. Secure connection is off by default, and without it the communication is neither authenticated nor encrypted, so the robot and the computer running RDK must then be connected through an isolated network. Keep the robot network isolated in either case. See [SECURITY.md](SECURITY.md) for how to set up secure connection, deployment guidance, supported versions, and how to report a vulnerability, and [RELEASING.md](RELEASING.md) for how to verify a release.
 
 ## Quick Start - Python
 

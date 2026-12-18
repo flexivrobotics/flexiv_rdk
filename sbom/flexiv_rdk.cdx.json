@@ -1,0 +1,931 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:edac7734-2f9e-5239-b0fd-26bc2d5bebfd",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-16T22:18:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "generate_sbom.sh",
+          "supplier": {
+            "name": "Flexiv"
+          }
+        }
+      ]
+    },
+    "component": {
+      "type": "library",
+      "bom-ref": "pkg:github/flexivrobotics/flexiv_rdk@v1.10",
+      "supplier": {
+        "name": "Flexiv",
+        "url": [
+          "https://www.flexiv.com"
+        ]
+      },
+      "name": "flexiv_rdk",
+      "version": "1.10",
+      "description": "Flexiv RDK prebuilt shared library, including Flexiv's own internal libraries. All thirdparty dependencies except Eigen are statically embedded and symbol-hidden.",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:github/flexivrobotics/flexiv_rdk@v1.10",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/flexivrobotics/flexiv_rdk"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/eProsima/Fast-CDR@v2.2.8",
+      "name": "Fast-CDR",
+      "version": "v2.2.8",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:github/eProsima/Fast-CDR@v2.2.8",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "embedded"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_Fast-CDR.sh"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "1bc9c919311ffce555b445560bf7ae062a4e1c72"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/eProsima/Fast-CDR.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "1bc9c919311ffce555b445560bf7ae062a4e1c72",
+            "url": "https://github.com/eProsima/Fast-CDR.git"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/eProsima/Fast-DDS-Gen@v3.3.3",
+      "name": "Fast-DDS-Gen",
+      "version": "v3.3.3",
+      "description": "IDL code generator. The type support code it generates is compiled into the library, the tool itself is not shipped.",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:github/eProsima/Fast-DDS-Gen@v3.3.3",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "build"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_Fast-DDS-Gen.sh"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "a05a5613a631a4a7c1f34ede19c3e0560a019416"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/eProsima/Fast-DDS-Gen.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "a05a5613a631a4a7c1f34ede19c3e0560a019416",
+            "url": "https://github.com/eProsima/Fast-DDS-Gen.git"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/eProsima/Fast-DDS@v2.14.7",
+      "name": "Fast-DDS",
+      "version": "v2.14.7",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:github/eProsima/Fast-DDS@v2.14.7",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "embedded"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_Fast-DDS.sh"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "010b908dc3bb2b6f2818d61ac8db462d01b79a1f"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/eProsima/Fast-DDS.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "010b908dc3bb2b6f2818d61ac8db462d01b79a1f",
+            "url": "https://github.com/eProsima/Fast-DDS.git"
+          }
+        ],
+        "patches": [
+          {
+            "type": "unofficial",
+            "diff": {
+              "url": "thirdparty/patches/fastdds_qnx802.patch"
+            }
+          },
+          {
+            "type": "backport",
+            "diff": {
+              "url": "thirdparty/patches/fastdds_macos_thread_priority.patch"
+            }
+          }
+        ],
+        "notes": "thirdparty/patches/fastdds_qnx802.patch: QNX builds only. thirdparty/patches/fastdds_macos_thread_priority.patch: macOS builds only, Fast-DDS pull request 6672."
+      },
+      "components": [
+        {
+          "type": "library",
+          "bom-ref": "pkg:github/chriskohlhoff/asio@asio-1-34-2",
+          "name": "asio",
+          "version": "1.34.2",
+          "description": "Fast-DDS submodule thirdparty/asio, used by its transports (THIRDPARTY_Asio=ON).",
+          "scope": "required",
+          "licenses": [
+            {
+              "license": {
+                "id": "BSL-1.0"
+              }
+            }
+          ],
+          "purl": "pkg:github/chriskohlhoff/asio@asio-1-34-2",
+          "properties": [
+            {
+              "name": "flexiv:role",
+              "value": "embedded"
+            },
+            {
+              "name": "flexiv:git-commit",
+              "value": "ed6aa8a13d51dfc6c00ae453fc9fb7df5d6ea963"
+            },
+            {
+              "name": "flexiv:pinned",
+              "value": "true"
+            }
+          ],
+          "externalReferences": [
+            {
+              "type": "vcs",
+              "url": "https://github.com/chriskohlhoff/asio.git"
+            }
+          ],
+          "pedigree": {
+            "commits": [
+              {
+                "uid": "ed6aa8a13d51dfc6c00ae453fc9fb7df5d6ea963",
+                "url": "https://github.com/chriskohlhoff/asio.git"
+              }
+            ]
+          }
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:generic/boost-interprocess@1.73.0",
+          "name": "boost-interprocess (Fast-DDS subset)",
+          "version": "1.73.0",
+          "description": "In-tree copy under Fast-DDS thirdparty/boost, used by the shared memory transport.",
+          "scope": "required",
+          "licenses": [
+            {
+              "license": {
+                "id": "BSL-1.0"
+              }
+            }
+          ],
+          "purl": "pkg:generic/boost-interprocess@1.73.0",
+          "properties": [
+            {
+              "name": "flexiv:role",
+              "value": "embedded"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:github/nlohmann/json@v3.9.1",
+          "name": "nlohmann-json",
+          "version": "3.9.1",
+          "description": "In-tree copy under Fast-DDS thirdparty/nlohmann-json.",
+          "scope": "required",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "purl": "pkg:github/nlohmann/json@v3.9.1",
+          "properties": [
+            {
+              "name": "flexiv:role",
+              "value": "embedded"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:github/taocpp/PEGTL@2.8.3",
+          "name": "taocpp-pegtl",
+          "version": "2.8.3",
+          "description": "In-tree copy under Fast-DDS thirdparty/taocpp-pegtl, used by the SQL content filter.",
+          "scope": "required",
+          "licenses": [
+            {
+              "license": {
+                "id": "BSL-1.0"
+              }
+            }
+          ],
+          "purl": "pkg:github/taocpp/PEGTL@2.8.3",
+          "properties": [
+            {
+              "name": "flexiv:role",
+              "value": "embedded"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:github/ThomasMonkman/filewatch",
+          "name": "filewatch",
+          "description": "In-tree copy under Fast-DDS thirdparty/filewatch, unversioned.",
+          "scope": "required",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "purl": "pkg:github/ThomasMonkman/filewatch",
+          "properties": [
+            {
+              "name": "flexiv:role",
+              "value": "embedded"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:github/leethomason/tinyxml2@6.0.0",
+          "name": "tinyxml2 (Fast-DDS submodule)",
+          "version": "6.0.0",
+          "description": "NOT linked: THIRDPARTY_TinyXML2 is OFF, Fast-DDS uses the tinyxml2 9.0.0 built by install_tinyxml2.sh instead.",
+          "scope": "excluded",
+          "licenses": [
+            {
+              "license": {
+                "id": "Zlib"
+              }
+            }
+          ],
+          "purl": "pkg:github/leethomason/tinyxml2@6.0.0",
+          "properties": [
+            {
+              "name": "flexiv:role",
+              "value": "unused"
+            },
+            {
+              "name": "flexiv:git-commit",
+              "value": "8c8293ba8969a46947606a93ff0cb5a083aab47a"
+            },
+            {
+              "name": "flexiv:pinned",
+              "value": "true"
+            }
+          ],
+          "externalReferences": [
+            {
+              "type": "vcs",
+              "url": "https://github.com/leethomason/tinyxml2.git"
+            }
+          ],
+          "pedigree": {
+            "commits": [
+              {
+                "uid": "8c8293ba8969a46947606a93ff0cb5a083aab47a",
+                "url": "https://github.com/leethomason/tinyxml2.git"
+              }
+            ]
+          }
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:github/eProsima/Fast-CDR@v2.2.8",
+          "name": "Fast-CDR (Fast-DDS submodule)",
+          "version": "2.2.8",
+          "description": "NOT linked: THIRDPARTY_fastcdr is OFF, the Fast-CDR built by install_Fast-CDR.sh is used.",
+          "scope": "excluded",
+          "licenses": [
+            {
+              "license": {
+                "id": "Apache-2.0"
+              }
+            }
+          ],
+          "purl": "pkg:github/eProsima/Fast-CDR@v2.2.8",
+          "properties": [
+            {
+              "name": "flexiv:role",
+              "value": "unused"
+            },
+            {
+              "name": "flexiv:git-commit",
+              "value": "1bc9c919311ffce555b445560bf7ae062a4e1c72"
+            },
+            {
+              "name": "flexiv:pinned",
+              "value": "true"
+            }
+          ],
+          "pedigree": {
+            "commits": [
+              {
+                "uid": "1bc9c919311ffce555b445560bf7ae062a4e1c72"
+              }
+            ]
+          }
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:github/michalsrb/android-ifaddrs",
+          "name": "android-ifaddrs",
+          "description": "NOT linked: Android builds only.",
+          "scope": "excluded",
+          "licenses": [
+            {
+              "license": {
+                "id": "BSD-3-Clause"
+              }
+            }
+          ],
+          "purl": "pkg:github/michalsrb/android-ifaddrs",
+          "properties": [
+            {
+              "name": "flexiv:role",
+              "value": "unused"
+            },
+            {
+              "name": "flexiv:git-commit",
+              "value": "7b1ce82817226e481d3cda0a5d06b66ebcc211f8"
+            },
+            {
+              "name": "flexiv:pinned",
+              "value": "true"
+            }
+          ],
+          "pedigree": {
+            "commits": [
+              {
+                "uid": "7b1ce82817226e481d3cda0a5d06b66ebcc211f8"
+              }
+            ]
+          }
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:generic/optionparser",
+          "name": "optionparser",
+          "description": "NOT linked: only used by Fast-DDS tools and examples.",
+          "scope": "excluded",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "purl": "pkg:generic/optionparser",
+          "properties": [
+            {
+              "name": "flexiv:role",
+              "value": "unused"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/openssl/openssl@openssl-3.5.9",
+      "name": "openssl",
+      "version": "openssl-3.5.9",
+      "description": "Static libcrypto and libssl used by the DDS Security plugins of Fast-DDS, embedded with hidden symbols. Not on QNX, where the QNX SDP's shared OpenSSL is used.",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:github/openssl/openssl@openssl-3.5.9",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "embedded"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_OpenSSL.sh"
+        },
+        {
+          "name": "flexiv:platforms",
+          "value": "Linux, macOS, Windows"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "45e844fa2a14ec92d146bd8f5778ac130b6625fb"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/openssl/openssl.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "45e844fa2a14ec92d146bd8f5778ac130b6625fb",
+            "url": "https://github.com/openssl/openssl.git"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/jrl-umi3218/RBDyn@v1.9.5",
+      "name": "RBDyn",
+      "version": "v1.9.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:github/jrl-umi3218/RBDyn@v1.9.5",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "embedded"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_RBDyn.sh"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "9fa34237622b680574fced44fd031abed5aa5c57"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/jrl-umi3218/RBDyn.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "9fa34237622b680574fced44fd031abed5aa5c57",
+            "url": "https://github.com/jrl-umi3218/RBDyn.git"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/jrl-umi3218/SpaceVecAlg@v1.2.10",
+      "name": "SpaceVecAlg",
+      "version": "v1.2.10",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:github/jrl-umi3218/SpaceVecAlg@v1.2.10",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "embedded"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_SpaceVecAlg.sh"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "20b641ce138acc5e0ff49b07cd87451e53b4f943"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/jrl-umi3218/SpaceVecAlg.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "20b641ce138acc5e0ff49b07cd87451e53b4f943",
+            "url": "https://github.com/jrl-umi3218/SpaceVecAlg.git"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/boost@1.83.0?download_url=https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
+      "name": "boost",
+      "version": "1.83.0",
+      "description": "Header-only use by RBDyn.",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSL-1.0"
+          }
+        }
+      ],
+      "purl": "pkg:generic/boost@1.83.0?download_url=https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "embedded"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_boost.sh"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6478edfe2f3305127cffe8caf73ea0176c53769f4bf1585be237eb30798c3b8e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "6478edfe2f3305127cffe8caf73ea0176c53769f4bf1585be237eb30798c3b8e"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gitlab/libeigen/eigen@3.4.0",
+      "name": "eigen",
+      "version": "3.4.0",
+      "description": "Header-only linear algebra library used in the public API. Not embedded: the consumer provides it through find_package(Eigen3).",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:gitlab/libeigen/eigen@3.4.0",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "external"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_eigen.sh"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "3147391d946bb4b6c68edd901f2add6ac1f31f8c"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://gitlab.com/libeigen/eigen.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "3147391d946bb4b6c68edd901f2add6ac1f31f8c",
+            "url": "https://gitlab.com/libeigen/eigen.git"
+          }
+        ],
+        "patches": [
+          {
+            "type": "unofficial",
+            "diff": {
+              "url": "thirdparty/patches/eigen_qnx802.patch"
+            }
+          }
+        ],
+        "notes": "thirdparty/patches/eigen_qnx802.patch: QNX builds only."
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/foonathan/memory@v0.7-3",
+      "name": "foonathan_memory",
+      "version": "0.7-3",
+      "description": "Fetched and built by foonathan_memory_vendor.",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "purl": "pkg:github/foonathan/memory@v0.7-3",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "embedded"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "0f0775770fd1c506fa9c5ad566bd6ba59659db66"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/foonathan/memory.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "0f0775770fd1c506fa9c5ad566bd6ba59659db66",
+            "url": "https://github.com/foonathan/memory.git"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/eProsima/foonathan_memory_vendor@v1.3.1",
+      "name": "foonathan_memory_vendor",
+      "version": "v1.3.1",
+      "description": "CMake wrapper that fetches and builds foonathan/memory.",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:github/eProsima/foonathan_memory_vendor@v1.3.1",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "build"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_foonathan_memory.sh"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "e91681a25711c1811b2eaf2ba1e6996e0d9ecc84"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/eProsima/foonathan_memory_vendor.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "e91681a25711c1811b2eaf2ba1e6996e0d9ecc84",
+            "url": "https://github.com/eProsima/foonathan_memory_vendor.git"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/leethomason/tinyxml2@9.0.0",
+      "name": "tinyxml2",
+      "version": "9.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "purl": "pkg:github/leethomason/tinyxml2@9.0.0",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "embedded"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_tinyxml2.sh"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "1dee28e51f9175a31955b9791c74c430fe13dc82"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/leethomason/tinyxml2.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "1dee28e51f9175a31955b9791c74c430fe13dc82",
+            "url": "https://github.com/leethomason/tinyxml2.git"
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/jbeder/yaml-cpp@yaml-cpp-0.7.0",
+      "name": "yaml-cpp",
+      "version": "yaml-cpp-0.7.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:github/jbeder/yaml-cpp@yaml-cpp-0.7.0",
+      "properties": [
+        {
+          "name": "flexiv:role",
+          "value": "embedded"
+        },
+        {
+          "name": "flexiv:install-script",
+          "value": "thirdparty/scripts/install_yaml-cpp.sh"
+        },
+        {
+          "name": "flexiv:git-commit",
+          "value": "0579ae3d976091d7d664aa9d2527e0d0cff25763"
+        },
+        {
+          "name": "flexiv:pinned",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/jbeder/yaml-cpp.git"
+        }
+      ],
+      "pedigree": {
+        "commits": [
+          {
+            "uid": "0579ae3d976091d7d664aa9d2527e0d0cff25763",
+            "url": "https://github.com/jbeder/yaml-cpp.git"
+          }
+        ]
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:github/flexivrobotics/flexiv_rdk@v1.10",
+      "dependsOn": [
+        "pkg:github/eProsima/Fast-CDR@v2.2.8",
+        "pkg:github/eProsima/Fast-DDS@v2.14.7",
+        "pkg:github/openssl/openssl@openssl-3.5.9",
+        "pkg:github/jrl-umi3218/RBDyn@v1.9.5",
+        "pkg:github/jrl-umi3218/SpaceVecAlg@v1.2.10",
+        "pkg:generic/boost@1.83.0?download_url=https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2",
+        "pkg:gitlab/libeigen/eigen@3.4.0",
+        "pkg:github/foonathan/memory@v0.7-3",
+        "pkg:github/leethomason/tinyxml2@9.0.0",
+        "pkg:github/jbeder/yaml-cpp@yaml-cpp-0.7.0"
+      ]
+    }
+  ]
+}
