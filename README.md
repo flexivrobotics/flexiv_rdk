@@ -28,7 +28,7 @@ Before trying to run any RDK program, please make sure to carefully go through t
 
 ## Security
 
-The communication between RDK and the robot is currently not authenticated or encrypted, so the robot and the computer running RDK must be connected through an isolated network. See [SECURITY.md](SECURITY.md) for deployment guidance, supported versions, and how to report a vulnerability, and [RELEASING.md](RELEASING.md) for how to verify a release.
+Robots running software v3.12 or later offer secure connection: once it is enabled on the robot and the client credentials exported from it are passed to `rdk::Robot`, the communication between RDK and the robot is authenticated and encrypted. Secure connection is off by default, and without it the communication is neither authenticated nor encrypted, so the robot and the computer running RDK must then be connected through an isolated network. Keep the robot network isolated in either case. See [SECURITY.md](SECURITY.md) for how to set up secure connection, deployment guidance, supported versions, and how to report a vulnerability, and [RELEASING.md](RELEASING.md) for how to verify a release.
 
 ## Quick Start - Python
 
