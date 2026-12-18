@@ -31,13 +31,13 @@ We follow a coordinated disclosure process:
 
 Security fixes are provided for the latest minor release of this major version line.
 
-| Version   | Supported                                                      |
-| --------- | -------------------------------------------------------------- |
-| 1.10.x    | Yes                                                            |
-| < 1.10.0  | No, once 1.10.0 is released. Please upgrade to the latest 1.10.x |
+| Version  | Supported                                   |
+| -------- | ------------------------------------------- |
+| 1.10.x   | Yes                                         |
+| < 1.10.0 | No. Please upgrade to the latest 1.10.x     |
 
-Fixes are released as new patch or rebuild versions (see [RELEASING.md](RELEASING.md)). Published
-release assets are never modified.
+Fixes are released as new patch or rebuild versions (see [RELEASING.md](RELEASING.md)). The assets
+of a final release are never modified.
 
 ## Release signing key
 

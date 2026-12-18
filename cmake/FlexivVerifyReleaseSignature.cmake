@@ -36,23 +36,35 @@ function(flexiv_verify_release_signature)
 
     find_program(GPG_EXECUTABLE NAMES gpg gpg2)
     if(NOT GPG_EXECUTABLE)
-        message(FATAL_ERROR "Release signature verification is enabled, but gpg was not found")
+        message(FATAL_ERROR "Release signature verification is enabled, but gpg was not found. "
+                            "Install GnuPG, or configure with -DFLEXIV_RDK_VERIFY_SIGNATURE=OFF to "
+                            "check the library against the checked-in lib/*.sha256 only.")
     endif()
 
     # Use a throwaway keyring holding only the release key, so no key in the user's own keyring can
     # satisfy the check
-    set(gnupg_home "${ARG_WORK_DIR}/gnupg")
-    file(REMOVE_RECURSE "${gnupg_home}")
-    file(MAKE_DIRECTORY "${gnupg_home}")
+    file(REMOVE_RECURSE "${ARG_WORK_DIR}")
+    file(MAKE_DIRECTORY "${ARG_WORK_DIR}/gnupg")
+    # Run gpg in WORK_DIR on copies of the files, passing only relative paths. The gpg of Git for
+    # Windows (MSYS) does not take a drive-letter path such as D:/... as an absolute --homedir.
+    # The checksum list is then read from the same copy that gpg verified. --no-autostart keeps
+    # gpg from leaving a gpg-agent running in the throwaway home: these public-key operations do
+    # not need it, and on Windows it holds on to the console output of the caller.
+    configure_file("${ARG_KEY_FILE}" "${ARG_WORK_DIR}/release_key.asc" COPYONLY)
+    configure_file("${ARG_SIGNATURE_FILE}" "${ARG_WORK_DIR}/SHA256SUMS.asc" COPYONLY)
+    configure_file("${ARG_SUMS_FILE}" "${ARG_WORK_DIR}/SHA256SUMS" COPYONLY)
     execute_process(
-        COMMAND ${GPG_EXECUTABLE} --homedir ${gnupg_home} --batch --no-tty --import ${ARG_KEY_FILE}
+        COMMAND ${GPG_EXECUTABLE} --homedir gnupg --batch --no-tty --no-autostart
+                --import release_key.asc
+        WORKING_DIRECTORY "${ARG_WORK_DIR}"
         RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE output)
     if(NOT result EQUAL 0)
         message(FATAL_ERROR "Failed to import ${ARG_KEY_FILE}:\n${output}")
     endif()
     execute_process(
-        COMMAND ${GPG_EXECUTABLE} --homedir ${gnupg_home} --batch --no-tty --trust-model always
-                --status-fd 1 --verify ${ARG_SIGNATURE_FILE} ${ARG_SUMS_FILE}
+        COMMAND ${GPG_EXECUTABLE} --homedir gnupg --batch --no-tty --no-autostart
+                --trust-model always --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS
+        WORKING_DIRECTORY "${ARG_WORK_DIR}"
         RESULT_VARIABLE result OUTPUT_VARIABLE status ERROR_VARIABLE output)
     if(NOT result EQUAL 0)
         message(FATAL_ERROR "Bad or missing signature on ${ARG_SUMS_FILE}:\n${output}")
@@ -69,7 +81,7 @@ function(flexiv_verify_release_signature)
     message(STATUS "Verified release signature of ${ARG_SUMS_FILE} by key ${fingerprint}")
 
     # Every artifact must be listed exactly once, with its actual hash
-    file(STRINGS "${ARG_SUMS_FILE}" sums_lines)
+    file(STRINGS "${ARG_WORK_DIR}/SHA256SUMS" sums_lines)
     foreach(artifact ${ARG_ARTIFACTS})
         get_filename_component(artifact_name "${artifact}" NAME)
         file(SHA256 "${artifact}" actual_hash)
