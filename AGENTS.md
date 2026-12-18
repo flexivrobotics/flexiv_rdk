@@ -6,7 +6,7 @@ Scope: This file captures repository-specific, API-accurate knowledge for LLMs t
 - RDK Manual: https://www.flexiv.com/software/rdk/manual
 - API Documentation (latest): https://www.flexiv.com/software/rdk/api
 - Python package page: https://pypi.org/project/flexivrdk
-- Primitive catalog and documentation: https://primitive.flexiv.com/primitives/en/3.11/rizon4/index.html
+- Primitive catalog and documentation: https://primitive.flexiv.com/primitives/en/3.12/rizon4/index.html (RDK v1.10 works with robot software v3.12)
 
 Use these sources for API behavior details and argument meaning when in doubt.
 
@@ -26,7 +26,7 @@ Use these sources for API behavior details and argument meaning when in doubt.
   - `import flexivrdk`
 - Typical flow:
   1. Parse `robot_sn` argument.
-  2. `robot = flexivrdk.Robot(robot_sn)`.
+  2. `robot = flexivrdk.Robot(robot_sn)`. If secure connection is enabled on the robot, pass the folder of the client credentials exported from it: `flexivrdk.Robot(robot_sn, credentials_dir=path)`. Never hardcode that path in a shared script; read it from user input or the environment.
   3. If `robot.fault()`: call `robot.ClearFault()` and handle failure.
   4. `robot.Enable()` and wait until `robot.operational()`.
   5. `robot.SwitchMode(flexivrdk.Mode.NRT_PRIMITIVE_EXECUTION)`.
